@@ -154,6 +154,47 @@
         var DAMPING = 0.998;
         var DT = 0.3;
         
+        // ==================== 碰撞检测配置 ====================
+        
+        /**
+         * ENABLE_COLLISION - 是否启用碰撞检测
+         * true = 启用碰撞检测
+         * false = 禁用碰撞检测
+         */
+        var ENABLE_COLLISION = false;
+        
+        /**
+         * COLLISION_RADIUS - 碰撞检测半径
+         */
+        var COLLISION_RADIUS = 8;
+        
+        /**
+         * COLLISION_ELASTICITY - 碰撞弹性系数
+         */
+        var COLLISION_ELASTICITY = 0.95;
+        
+        /**
+         * COLLISION_COOLDOWN - 碰撞冷却帧数
+         */
+        var COLLISION_COOLDOWN = 30;
+        
+        // 碰撞爆炸参数
+        var COLLISION_FORCE = 50;
+        var COLLISION_PARTICLE_COUNT = 50;
+        
+        // 爆炸冲击波参数
+        var EXPLOSION_WAVE_FORCE = 500;
+        var EXPLOSION_WAVE_RADIUS = 500;
+        
+        // 空间网格（用于碰撞检测优化）
+        var SPATIAL_GRID_SIZE = COLLISION_RADIUS * 4;
+        var spatialGrid = {};
+        var particleCooldowns = [];
+        
+        // 碰撞状态
+        var collisionCount = 0;
+        var collisionCheckCount = 0;
+        
         // ==================== 引力中心配置 ====================
         
         /**
@@ -848,6 +889,244 @@
             }
         }
         
+        // ==================== 碰撞检测与爆炸冲击波 ====================
+        
+        // 初始化碰撞冷却数组
+        function initCollisionCooldowns() {
+            particleCooldowns = [];
+            for (var i = 0; i < PARTICLE_COUNT; i++) {
+                particleCooldowns.push(0);
+            }
+        }
+        
+        // 构建空间网格
+        function buildSpatialGrid(positions) {
+            spatialGrid = {};
+            for (var i = 0; i < PARTICLE_COUNT; i++) {
+                var px = positions[i * 4];
+                var py = positions[i * 4 + 1];
+                var pz = positions[i * 4 + 2];
+                
+                var gx = Math.floor(px / SPATIAL_GRID_SIZE);
+                var gy = Math.floor(py / SPATIAL_GRID_SIZE);
+                var gz = Math.floor(pz / SPATIAL_GRID_SIZE);
+                
+                var gridKey = gx + ',' + gy + ',' + gz;
+                if (!spatialGrid[gridKey]) {
+                    spatialGrid[gridKey] = [];
+                }
+                spatialGrid[gridKey].push(i);
+            }
+        }
+        
+        // 处理碰撞检测
+        function handleCollisions() {
+            if (!ENABLE_COLLISION) {
+                collisionCount = 0;
+                collisionCheckCount = 0;
+                return;
+            }
+            
+            var posArray = dtPosition.image.data;
+            var velArray = dtVelocity.image.data;
+            
+            // 减少冷却
+            for (var i = 0; i < PARTICLE_COUNT; i++) {
+                if (particleCooldowns[i] > 0) particleCooldowns[i]--;
+            }
+            
+            // 构建空间网格
+            buildSpatialGrid(posArray);
+            
+            var checkedPairs = new Set();
+            collisionCount = 0;
+            collisionCheckCount = 0;
+            var radSq = COLLISION_RADIUS * COLLISION_RADIUS;
+            
+            // 遍历所有网格
+            for (var gridKey in spatialGrid) {
+                var parts = gridKey.split(',');
+                var gx = parseInt(parts[0]);
+                var gy = parseInt(parts[1]);
+                var gz = parseInt(parts[2]);
+                
+                var cellParticles = spatialGrid[gridKey];
+                
+                // 检查相邻27个网格
+                for (var dx = -1; dx <= 1; dx++) {
+                    for (var dy = -1; dy <= 1; dy++) {
+                        for (var dz = -1; dz <= 1; dz++) {
+                            var neighborKey = (gx + dx) + ',' + (gy + dy) + ',' + (gz + dz);
+                            var neighborParticles = spatialGrid[neighborKey];
+                            
+                            if (!neighborParticles) continue;
+                            
+                            for (var a = 0; a < cellParticles.length; a++) {
+                                var idx1 = cellParticles[a];
+                                var startJ = neighborKey === gridKey ? a + 1 : 0;
+                                
+                                for (var b = startJ; b < neighborParticles.length; b++) {
+                                    var idx2 = neighborParticles[b];
+                                    
+                                    var pairKey = idx1 < idx2 ? idx1 + '-' + idx2 : idx2 + '-' + idx1;
+                                    if (checkedPairs.has(pairKey)) continue;
+                                    checkedPairs.add(pairKey);
+                                    
+                                    collisionCheckCount++;
+                                    
+                                    // 检查碰撞
+                                    if (particleCooldowns[idx1] > 0 || particleCooldowns[idx2] > 0) continue;
+                                    
+                                    var p1x = posArray[idx1 * 4], p1y = posArray[idx1 * 4 + 1], p1z = posArray[idx1 * 4 + 2];
+                                    var p2x = posArray[idx2 * 4], p2y = posArray[idx2 * 4 + 1], p2z = posArray[idx2 * 4 + 2];
+                                    
+                                    var dx = p2x - p1x, dy = p2y - p1y, dz = p2z - p1z;
+                                    var distSq = dx * dx + dy * dy + dz * dz;
+                                    
+                                    if (distSq < radSq) {
+                                        var dist = Math.sqrt(distSq);
+                                        if (dist < 0.001) dist = 0.001;
+                                        
+                                        // 计算相对速度
+                                        var v1x = velArray[idx1 * 4], v1y = velArray[idx1 * 4 + 1], v1z = velArray[idx1 * 4 + 2];
+                                        var v2x = velArray[idx2 * 4], v2y = velArray[idx2 * 4 + 1], v2z = velArray[idx2 * 4 + 2];
+                                        
+                                        var dvx = v1x - v2x, dvy = v1y - v2y, dvz = v1z - v2z;
+                                        var relVel = Math.sqrt(dvx * dvx + dvy * dvy + dvz * dvz);
+                                        
+                                        var m1 = posArray[idx1 * 4 + 3], m2 = posArray[idx2 * 4 + 3];
+                                        var collisionEnergy = relVel * (m1 + m2) * 0.5;
+                                        
+                                        // 法线方向
+                                        var nx = dx / dist, ny = dy / dist, nz = dz / dist;
+                                        var velAlongNormal = dvx * nx + dvy * ny + dvz * nz;
+                                        
+                                        if (velAlongNormal > 0) continue; // 分离中
+                                        
+                                        // 弹性碰撞响应
+                                        var e = COLLISION_ELASTICITY;
+                                        var jVal = (-(1 + e) * velAlongNormal) / (1 / m1 + 1 / m2);
+                                        
+                                        velArray[idx1 * 4] += (jVal * nx) / m1;
+                                        velArray[idx1 * 4 + 1] += (jVal * ny) / m1;
+                                        velArray[idx1 * 4 + 2] += (jVal * nz) / m1;
+                                        velArray[idx2 * 4] -= (jVal * nx) / m2;
+                                        velArray[idx2 * 4 + 1] -= (jVal * ny) / m2;
+                                        velArray[idx2 * 4 + 2] -= (jVal * nz) / m2;
+                                        
+                                        // 额外弹开力
+                                        var separation = COLLISION_RADIUS * 2.5;
+                                        posArray[idx1 * 4] -= nx * separation;
+                                        posArray[idx1 * 4 + 1] -= ny * separation;
+                                        posArray[idx1 * 4 + 2] -= nz * separation;
+                                        posArray[idx2 * 4] += nx * separation;
+                                        posArray[idx2 * 4 + 1] += ny * separation;
+                                        posArray[idx2 * 4 + 2] += nz * separation;
+                                        
+                                        // 额外爆炸推力
+                                        velArray[idx1 * 4] -= (nx * COLLISION_FORCE) / m1;
+                                        velArray[idx1 * 4 + 1] -= (ny * COLLISION_FORCE) / m1;
+                                        velArray[idx1 * 4 + 2] -= (nz * COLLISION_FORCE) / m1;
+                                        velArray[idx2 * 4] += (nx * COLLISION_FORCE) / m2;
+                                        velArray[idx2 * 4 + 1] += (ny * COLLISION_FORCE) / m2;
+                                        velArray[idx2 * 4 + 2] += (nz * COLLISION_FORCE) / m2;
+                                        
+                                        particleCooldowns[idx1] = COLLISION_COOLDOWN;
+                                        particleCooldowns[idx2] = COLLISION_COOLDOWN;
+                                        collisionCount++;
+                                        
+                                        // 创建爆炸冲击波
+                                        createCollisionWave(
+                                            (p1x + p2x) * 0.5,
+                                            (p1y + p2y) * 0.5,
+                                            (p1z + p2z) * 0.5,
+                                            collisionEnergy
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        // 碰撞爆炸冲击波列表
+        var collisionWaves = [];
+        
+        // 创建碰撞冲击波
+        function createCollisionWave(x, y, z, energy) {
+            collisionWaves.push({
+                x: x, y: y, z: z,
+                energy: energy,
+                startTime: clock.getElapsedTime(),
+                duration: 0.5
+            });
+        }
+        
+        // 应用碰撞冲击波到速度
+        function applyCollisionWaves() {
+            if (collisionWaves.length === 0) return;
+            
+            var now = clock.getElapsedTime();
+            var posArray = dtPosition.image.data;
+            var velArray = dtVelocity.image.data;
+            var activeWaves = [];
+            
+            for (var w = 0; w < collisionWaves.length; w++) {
+                var wave = collisionWaves[w];
+                var age = now - wave.startTime;
+                
+                if (age > wave.duration) continue;
+                
+                activeWaves.push(wave);
+                
+                var waveRadius = EXPLOSION_WAVE_RADIUS;
+                var waveForce = EXPLOSION_WAVE_FORCE * (1 + wave.energy * 0.01);
+                var progress = age / wave.duration;
+                var currentRadius = waveRadius * progress;
+                
+                // 使用空间网格查找附近的粒子
+                var gridSize = currentRadius * 2;
+                var gx = Math.floor(wave.x / gridSize);
+                var gy = Math.floor(wave.y / gridSize);
+                var gz = Math.floor(wave.z / gridSize);
+                
+                for (var dx = -1; dx <= 1; dx++) {
+                    for (var dy = -1; dy <= 1; dy++) {
+                        for (var dz = -1; dz <= 1; dz++) {
+                            var neighborKey = (gx + dx) + ',' + (gy + dy) + ',' + (gz + dz);
+                            var neighborParticles = spatialGrid[neighborKey];
+                            
+                            if (!neighborParticles) continue;
+                            
+                            for (var i = 0; i < neighborParticles.length; i++) {
+                                var idx = neighborParticles[i];
+                                var px = posArray[idx * 4], py = posArray[idx * 4 + 1], pz = posArray[idx * 4 + 2];
+                                
+                                var distX = px - wave.x, distY = py - wave.y, distZ = pz - wave.z;
+                                var dist = Math.sqrt(distX * distX + distY * distY + distZ * distZ);
+                                
+                                if (dist < currentRadius && dist > 0.1) {
+                                    var mass = posArray[idx * 4 + 3];
+                                    var force = waveForce * (1 - dist / waveRadius) * (1 - progress) / mass;
+                                    
+                                    velArray[idx * 4] += (distX / dist) * force;
+                                    velArray[idx * 4 + 1] += (distY / dist) * force;
+                                    velArray[idx * 4 + 2] += (distZ / dist) * force;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            collisionWaves = activeWaves;
+        }
+        
+        // 在 init 中初始化碰撞冷却
+        initCollisionCooldowns();
+        
         // ==================== 动画循环 ====================
         function animate() {
             requestAnimationFrame(animate);
@@ -863,13 +1142,10 @@
                 updateSpringShake(delta);
             }
             
-            // GPU 计算（写入到下一帧的 render target）
+            // GPU 计算
             gpuCompute.compute();
-            
-            // 显式解绑以避免 feedback loop
             renderer.setRenderTarget(null);
             
-            // 读取当前帧的结果用于渲染粒子
             var posRT = gpuCompute.getCurrentRenderTarget(positionVariable);
             var velRT = gpuCompute.getCurrentRenderTarget(velocityVariable);
             
@@ -894,7 +1170,6 @@
             renderer.render(scene, camera);
             css3dRenderer.render(scene, camera);
             
-            // 再次确保解绑
             renderer.setRenderTarget(null);
         }
         
