@@ -1,134 +1,562 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>键盘按键记录器 - CPU引力星系版</title>
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        :root {
-            --primary: #00ff88;
-            --secondary: #00d9ff;
-            --accent: #ff6b6b;
-            --bg-dark: #0a0a0f;
-            --text: #ffffff;
-            --text-dim: #6c7a9c;
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      :root {
+        --primary: #00ff88;
+        --secondary: #00d9ff;
+        --accent: #ff6b6b;
+        --bg-dark: #0a0a0f;
+        --text: #ffffff;
+        --text-dim: #6c7a9c;
+      }
+      body {
+        font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont,
+          sans-serif;
+        background: var(--bg-dark);
+        min-height: 100vh;
+        color: var(--text);
+        overflow: hidden;
+      }
+      #webgl-container {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+      }
+      #css3d-container {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 2;
+        pointer-events: none;
+      }
+      #css3d-container > div {
+        pointer-events: auto;
+      }
+
+      .css3d-panel {
+        background: linear-gradient(
+          180deg,
+          rgba(0, 255, 136, 0.03) 0%,
+          rgba(0, 217, 255, 0.03) 100%
+        );
+        border: 1px solid rgba(0, 255, 136, 0.15);
+        border-radius: 20px;
+        padding: 25px;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 0 40px rgba(0, 255, 136, 0.1),
+          0 20px 40px rgba(0, 0, 0, 0.5);
+        position: relative;
+      }
+      .css3d-panel::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          var(--primary),
+          transparent
+        );
+      }
+      .css3d-title {
+        font-size: 2rem;
+        font-weight: 700;
+        letter-spacing: 3px;
+        background: linear-gradient(135deg, var(--primary), var(--secondary));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+      .css3d-subtitle {
+        color: var(--text-dim);
+        font-size: 0.85rem;
+      }
+      .css3d-stat-card {
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        padding: 20px;
+        text-align: center;
+        transition: all 0.3s ease;
+      }
+      .css3d-stat-card:hover {
+        transform: translateY(-5px) translateZ(20px);
+      }
+      .css3d-stat-value {
+        font-size: 2.2rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, var(--primary), var(--secondary));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+      .css3d-stat-label {
+        font-size: 0.75rem;
+        color: var(--text-dim);
+        margin-top: 5px;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+      }
+      .css3d-btn {
+        padding: 14px 28px;
+        border: none;
+        border-radius: 12px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        position: relative;
+        transform-style: preserve-3d;
+      }
+      .css3d-btn:hover {
+        transform: translateY(-3px) translateZ(5px);
+      }
+      .css3d-btn-clear {
+        background: linear-gradient(
+          135deg,
+          rgba(255, 107, 107, 0.3),
+          rgba(255, 107, 107, 0.1)
+        );
+        color: var(--accent);
+        border: 1px solid rgba(255, 107, 107, 0.4);
+      }
+      .css3d-btn-copy {
+        background: linear-gradient(
+          135deg,
+          rgba(0, 217, 255, 0.3),
+          rgba(0, 217, 255, 0.1)
+        );
+        color: var(--secondary);
+        border: 1px solid rgba(0, 217, 255, 0.4);
+      }
+      .css3d-btn-export {
+        background: linear-gradient(
+          135deg,
+          rgba(0, 255, 136, 0.3),
+          rgba(0, 255, 136, 0.1)
+        );
+        color: var(--primary);
+        border: 1px solid rgba(0, 255, 136, 0.4);
+      }
+
+      /* 左侧固定面板样式 */
+      .control-panel {
+        position: fixed;
+        left: 20px;
+        top: 20px;
+        width: 380px;
+        max-height: calc(100vh - 40px);
+        background: linear-gradient(180deg, rgba(0, 255, 136, 0.05) 0%, rgba(0, 217, 255, 0.05) 100%);
+        border: 1px solid rgba(0, 255, 136, 0.2);
+        border-radius: 20px;
+        padding: 20px;
+        backdrop-filter: blur(15px);
+        box-shadow: 0 0 60px rgba(0, 255, 136, 0.15), 0 20px 40px rgba(0, 0, 0, 0.6);
+        overflow-y: auto;
+        z-index: 1000;
+        scrollbar-width: thin;
+        scrollbar-color: var(--primary) rgba(0, 0, 0, 0.3);
+      }
+      .control-panel::-webkit-scrollbar {
+        width: 6px;
+      }
+      .control-panel::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 3px;
+      }
+      .control-panel::-webkit-scrollbar-thumb {
+        background: linear-gradient(180deg, var(--primary), var(--secondary));
+        border-radius: 3px;
+      }
+      .control-panel::-webkit-scrollbar-thumb:hover {
+        background: linear-gradient(180deg, var(--secondary), var(--primary));
+      }
+
+      /* 面板内部滚动容器 */
+      .panel-scroll-container {
+        max-height: calc(100vh - 140px);
+        overflow-y: auto;
+        padding-right: 5px;
+        scrollbar-width: thin;
+        scrollbar-color: var(--secondary) rgba(0, 0, 0, 0.2);
+      }
+      .panel-scroll-container::-webkit-scrollbar {
+        width: 4px;
+      }
+      .panel-scroll-container::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.1);
+        border-radius: 2px;
+      }
+      .panel-scroll-container::-webkit-scrollbar-thumb {
+        background: var(--secondary);
+        border-radius: 2px;
+      }
+
+      .panel-section {
+        background: rgba(0, 0, 0, 0.2);
+        border: 1px solid rgba(0, 255, 136, 0.1);
+        border-radius: 12px;
+        margin-bottom: 10px;
+        overflow: hidden;
+      }
+      .panel-section.collapsed {
+        background: rgba(0, 0, 0, 0.1);
+      }
+      .panel-section-header {
+        padding: 12px 15px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        cursor: pointer;
+        user-select: none;
+        transition: background 0.2s;
+      }
+      .panel-section-header:hover {
+        background: rgba(0, 255, 136, 0.05);
+      }
+      .panel-section-title {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--primary);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      .panel-section-title::before {
+        content: '';
+        width: 3px;
+        height: 12px;
+        background: linear-gradient(180deg, var(--primary), var(--secondary));
+        border-radius: 2px;
+      }
+      .panel-section-toggle {
+        color: var(--text-dim);
+        font-size: 0.7rem;
+        transition: transform 0.3s;
+      }
+      .panel-section.collapsed .panel-section-toggle {
+        transform: rotate(-90deg);
+      }
+      .panel-section-content {
+        padding: 0 15px 12px;
+        max-height: 500px;
+        overflow: hidden;
+        transition: max-height 0.3s ease, padding 0.3s ease;
+      }
+      .panel-section.collapsed .panel-section-content {
+        max-height: 0;
+        padding: 0 15px;
+      }
+      
+      /* 紧凑的参数行 */
+      .param-row {
+        display: flex;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .param-row:last-child {
+        margin-bottom: 0;
+      }
+      .param-label {
+        font-size: 0.65rem;
+        color: var(--text-dim);
+        min-width: 70px;
+      }
+      .param-slider {
+        flex: 1;
+        margin: 0 10px;
+        height: 4px;
+        -webkit-appearance: none;
+        background: rgba(255,255,255,0.1);
+        border-radius: 2px;
+        outline: none;
+      }
+      .param-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        cursor: pointer;
+        transition: all 0.2s;
+        background: #fff;
+        box-shadow: 0 0 10px rgba(0,255,136,0.5), 0 2px 6px rgba(0,0,0,0.3);
+        border: 2px solid rgba(0,255,136,0.8);
+      }
+      .param-slider::-webkit-slider-thumb:hover {
+        transform: scale(1.2);
+        box-shadow: 0 0 15px rgba(0,255,136,0.8), 0 2px 8px rgba(0,0,0,0.4);
+      }
+      .param-slider::-moz-range-thumb {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        cursor: pointer;
+        transition: all 0.2s;
+        background: #fff;
+        box-shadow: 0 0 10px rgba(0,255,136,0.5), 0 2px 6px rgba(0,0,0,0.3);
+        border: 2px solid rgba(0,255,136,0.8);
+      }
+      .param-value {
+        font-size: 0.65rem;
+        font-weight: 600;
+        min-width: 50px;
+        text-align: right;
+        font-family: monospace;
+      }
+      
+      /* 开关样式 */
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 0;
+      }
+      .toggle-label {
+        font-size: 0.7rem;
+        color: var(--text-dim);
+      }
+      .toggle-switch {
+        position: relative;
+        width: 36px;
+        height: 20px;
+      }
+      .toggle-switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+      .toggle-slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(255,255,255,0.1);
+        border-radius: 10px;
+        transition: 0.3s;
+      }
+      .toggle-slider::before {
+        position: absolute;
+        content: "";
+        height: 14px;
+        width: 14px;
+        left: 3px;
+        bottom: 3px;
+        background: white;
+        border-radius: 50%;
+        transition: 0.3s;
+      }
+      .toggle-switch input:checked + .toggle-slider {
+        background: var(--primary);
+      }
+      .toggle-switch input:checked + .toggle-slider::before {
+        transform: translateX(16px);
+      }
+
+      /* 快捷工具栏 */
+      .quick-toolbar {
+        display: flex;
+        gap: 8px;
+        padding: 10px 15px;
+        background: rgba(0, 0, 0, 0.3);
+        border-bottom: 1px solid rgba(0, 255, 136, 0.1);
+      }
+      .quick-btn {
+        flex: 1;
+        padding: 8px 12px;
+        border: 1px solid;
+        border-radius: 8px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        text-align: center;
+      }
+      .quick-btn-clear {
+        background: rgba(255,107,107,0.1);
+        border-color: rgba(255,107,107,0.3);
+        color: var(--accent);
+      }
+      .quick-btn-clear:hover {
+        background: rgba(255,107,107,0.2);
+      }
+      .quick-btn-copy {
+        background: rgba(0,217,255,0.1);
+        border-color: rgba(0,217,255,0.3);
+        color: var(--secondary);
+      }
+      .quick-btn-copy:hover {
+        background: rgba(0,217,255,0.2);
+      }
+      .quick-btn-export {
+        background: rgba(0,255,136,0.1);
+        border-color: rgba(0,255,136,0.3);
+        color: var(--primary);
+      }
+      .quick-btn-export:hover {
+        background: rgba(0,255,136,0.2);
+      }
+
+      /* 统计卡片网格 */
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+      .stat-card {
+        background: rgba(0,0,0,0.2);
+        padding: 10px;
+        border-radius: 8px;
+        text-align: center;
+      }
+      .stat-value {
+        font-size: 1.2rem;
+        font-weight: 700;
+        font-family: monospace;
+      }
+      .stat-label {
+        font-size: 0.55rem;
+        color: var(--text-dim);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-top: 2px;
+      }
+
+      .css3d-list-item {
+        display: flex;
+        align-items: center;
+        padding: 12px 16px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        transition: all 0.3s ease;
+      }
+      .css3d-list-item:hover {
+        background: rgba(0, 255, 136, 0.05);
+        transform: translateX(5px) translateZ(10px);
+      }
+      .css3d-key-icon {
+        width: 36px;
+        height: 36px;
+        background: linear-gradient(
+          135deg,
+          rgba(0, 255, 136, 0.15),
+          rgba(0, 217, 255, 0.15)
+        );
+        border: 1px solid rgba(0, 255, 136, 0.3);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        margin-right: 12px;
+      }
+      .css3d-key-name {
+        font-size: 1rem;
+        font-weight: 500;
+        min-width: 60px;
+      }
+      .css3d-key-code {
+        padding: 3px 8px;
+        background: rgba(0, 217, 255, 0.1);
+        color: var(--secondary);
+        border-radius: 4px;
+        font-size: 0.7rem;
+        font-family: monospace;
+        margin-left: auto;
+      }
+      .css3d-key-time {
+        color: var(--text-dim);
+        font-size: 0.8rem;
+        font-family: monospace;
+        min-width: 90px;
+        text-align: right;
+        margin-left: 12px;
+      }
+      .css3d-key-index {
+        color: rgba(255, 255, 255, 0.2);
+        font-size: 0.75rem;
+        font-family: monospace;
+        width: 45px;
+      }
+
+      .css3d-empty {
+        text-align: center;
+        padding: 40px 20px;
+        color: var(--text-dim);
+      }
+      .css3d-empty-icon {
+        font-size: 3rem;
+        margin-bottom: 15px;
+        opacity: 0.3;
+      }
+
+      @keyframes meteorImpact {
+        0% {
+          opacity: 0;
+          transform: translateX(-30px) scale(1.2);
         }
-        body {
-            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: var(--bg-dark);
-            min-height: 100vh;
-            color: var(--text);
-            overflow: hidden;
+        50% {
+          opacity: 1;
+          transform: translateX(0) scale(1.05);
         }
-        #webgl-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
-        #css3d-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
-        #css3d-container > div { pointer-events: auto; }
-        
-        .css3d-panel {
-            background: linear-gradient(180deg, rgba(0, 255, 136, 0.03) 0%, rgba(0, 217, 255, 0.03) 100%);
-            border: 1px solid rgba(0, 255, 136, 0.15);
-            border-radius: 20px;
-            padding: 25px;
-            backdrop-filter: blur(10px);
-            box-shadow: 0 0 40px rgba(0, 255, 136, 0.1), 0 20px 40px rgba(0, 0, 0, 0.5);
-            position: relative;
+        100% {
+          opacity: 1;
+          transform: translateX(0) scale(1);
         }
-        .css3d-panel::before {
-            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
-            background: linear-gradient(90deg, transparent, var(--primary), transparent);
-        }
-        .css3d-title {
-            font-size: 2rem; font-weight: 700; letter-spacing: 3px;
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        .css3d-subtitle { color: var(--text-dim); font-size: 0.85rem; }
-        .css3d-stat-card {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 16px;
-            padding: 20px;
-            text-align: center;
-            transition: all 0.3s ease;
-        }
-        .css3d-stat-card:hover { transform: translateY(-5px) translateZ(20px); }
-        .css3d-stat-value {
-            font-size: 2.2rem; font-weight: 700;
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        .css3d-stat-label { font-size: 0.75rem; color: var(--text-dim); margin-top: 5px; text-transform: uppercase; letter-spacing: 2px; }
-        .css3d-btn {
-            padding: 14px 28px; border: none; border-radius: 12px; font-size: 0.9rem; font-weight: 600;
-            cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; gap: 8px;
-            position: relative; transform-style: preserve-3d;
-        }
-        .css3d-btn:hover { transform: translateY(-3px) translateZ(5px); }
-        .css3d-btn-clear { background: linear-gradient(135deg, rgba(255, 107, 107, 0.3), rgba(255, 107, 107, 0.1)); color: var(--accent); border: 1px solid rgba(255, 107, 107, 0.4); }
-        .css3d-btn-copy { background: linear-gradient(135deg, rgba(0, 217, 255, 0.3), rgba(0, 217, 255, 0.1)); color: var(--secondary); border: 1px solid rgba(0, 217, 255, 0.4); }
-        .css3d-btn-export { background: linear-gradient(135deg, rgba(0, 255, 136, 0.3), rgba(0, 255, 136, 0.1)); color: var(--primary); border: 1px solid rgba(0, 255, 136, 0.4); }
-        
-        .css3d-list-container {
-            background: rgba(0, 0, 0, 0.3);
-            border: 1px solid rgba(0, 255, 136, 0.1);
-            border-radius: 16px;
-            overflow: hidden;
-            max-height: 300px;
-            overflow-y: auto;
-        }
-        .css3d-list-container::-webkit-scrollbar { width: 6px; }
-        .css3d-list-container::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); }
-        .css3d-list-container::-webkit-scrollbar-thumb { background: linear-gradient(180deg, var(--primary), var(--secondary)); border-radius: 3px; }
-        
-        .css3d-list-item {
-            display: flex; align-items: center; padding: 12px 16px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
-            transition: all 0.3s ease;
-        }
-        .css3d-list-item:hover { background: rgba(0, 255, 136, 0.05); transform: translateX(5px) translateZ(10px); }
-        .css3d-key-icon {
-            width: 36px; height: 36px;
-            background: linear-gradient(135deg, rgba(0, 255, 136, 0.15), rgba(0, 217, 255, 0.15));
-            border: 1px solid rgba(0, 255, 136, 0.3);
-            border-radius: 8px;
-            display: flex; align-items: center; justify-content: center; font-size: 1.1rem; margin-right: 12px;
-        }
-        .css3d-key-name { font-size: 1rem; font-weight: 500; min-width: 60px; }
-        .css3d-key-code {
-            padding: 3px 8px; background: rgba(0, 217, 255, 0.1); color: var(--secondary);
-            border-radius: 4px; font-size: 0.7rem; font-family: monospace; margin-left: auto;
-        }
-        .css3d-key-time { color: var(--text-dim); font-size: 0.8rem; font-family: monospace; min-width: 90px; text-align: right; margin-left: 12px; }
-        .css3d-key-index { color: rgba(255, 255, 255, 0.2); font-size: 0.75rem; font-family: monospace; width: 45px; }
-        
-        .css3d-empty { text-align: center; padding: 40px 20px; color: var(--text-dim); }
-        .css3d-empty-icon { font-size: 3rem; margin-bottom: 15px; opacity: 0.3; }
-        
-        @keyframes meteorImpact {
-            0% { opacity: 0; transform: translateX(-30px) scale(1.2); }
-            50% { opacity: 1; transform: translateX(0) scale(1.05); }
-            100% { opacity: 1; transform: translateX(0) scale(1); }
-        }
-        .css3d-list-item.new { animation: meteorImpact 0.4s ease-out; }
-        
-        #fps-counter {
-            position: fixed; top: 20px; right: 20px; z-index: 100;
-            background: rgba(0, 0, 0, 0.7); padding: 10px 15px; border-radius: 8px;
-            font-family: monospace; font-size: 14px; color: var(--primary);
-        }
-        #particle-count {
-            position: fixed; top: 50px; right: 20px; z-index: 100;
-            background: rgba(0, 0, 0, 0.7); padding: 10px 15px; border-radius: 8px;
-            font-family: monospace; font-size: 12px; color: var(--secondary);
-        }
+      }
+      .css3d-list-item.new {
+        animation: meteorImpact 0.4s ease-out;
+      }
+
+      #fps-counter {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 100;
+        background: rgba(0, 0, 0, 0.7);
+        padding: 10px 15px;
+        border-radius: 8px;
+        font-family: monospace;
+        font-size: 14px;
+        color: var(--primary);
+      }
+      #particle-count {
+        position: fixed;
+        top: 50px;
+        right: 20px;
+        z-index: 100;
+        background: rgba(0, 0, 0, 0.7);
+        padding: 10px 15px;
+        border-radius: 8px;
+        font-family: monospace;
+        font-size: 12px;
+        color: var(--secondary);
+      }
     </style>
-</head>
-<body>
+  </head>
+  <body>
     <div id="webgl-container"></div>
     <div id="css3d-container"></div>
     <div id="fps-counter">FPS: 60</div>
@@ -137,635 +565,1902 @@
     <script src="lib/three.min.js"></script>
     <script src="lib/renderers/CSS3DRenderer.js"></script>
     <script>
-        // ==================== 核心配置 ====================
+      // ==================== 核心配置 ====================
+
+      // 粒子数量 - 星系中的星星总数
+      var PARTICLE_COUNT = 200000;
+
+      // 星系半径 - 粒子分部的初始范围
+      var INITIAL_RADIUS = 2000;
+
+      // 引力常数 - 控制引力强度
+      var G = 1;
+
+      // 软化参数 - 防止粒子过于接近引力中心时力无限大
+      var SOFTENING = 30;
+
+      // 阻尼系数 - 控制粒子运动衰减 (接近1表示阻尼小，粒子运动持久)
+      var DAMPING = 0.98;
+
+      // 时间步长 - 每次物理模拟的时间增量
+      var DT = 0.1;
+
+      // ==================== 引力中心配置 ====================
+      
+      /**
+       * GRAVITY_CENTER_COUNT - 引力中心数量
+       * 设置为0则使用下面的手动配置
+       * 设置大于0则会随机生成指定数量的引力中心
+       */
+      var GRAVITY_CENTER_COUNT = 3;
+      
+      /**
+       * GRAVITY_CENTER_SPREAD - 引力中心分布范围
+       * 值越大，引力中心分布越分散
+       */
+      var GRAVITY_CENTER_SPREAD = 6000;
+      
+      /**
+       * GRAVITY_CENTER_MIN_MASS - 引力中心最小质量
+       */
+      var GRAVITY_CENTER_MIN_MASS = 100000000;
+      
+      /**
+       * GRAVITY_CENTER_MAX_MASS - 引力中心最大质量
+       */
+      var GRAVITY_CENTER_MAX_MASS = 200000000;
+
+      // 生成或手动配置引力中心
+      var GRAVITY_CENTERS = [];
+      
+      function generateGravityCenters() {
+        var centers = [];
         
-        // 粒子数量 - 星系中的星星总数
-        var PARTICLE_COUNT = 100000;
+        if (GRAVITY_CENTER_COUNT > 0) {
+          // 随机生成引力中心
+          for (var i = 0; i < GRAVITY_CENTER_COUNT; i++) {
+            centers.push({
+              x: (Math.random() - 0.5) * GRAVITY_CENTER_SPREAD,
+              y: (Math.random() - 0.5) * GRAVITY_CENTER_SPREAD * 0.5, // Y轴范围较小
+              z: (Math.random() - 0.5) * GRAVITY_CENTER_SPREAD,
+              mass: GRAVITY_CENTER_MIN_MASS + Math.random() * (GRAVITY_CENTER_MAX_MASS - GRAVITY_CENTER_MIN_MASS)
+            });
+          }
+        } else {
+          // 手动配置引力中心
+          centers = [
+            { x: 500, y: 0, z: 500, mass: 20000000 }
+          ];
+        }
         
-        // 星系半径 - 粒子分部的初始范围
-        var INITIAL_RADIUS = 2000;
+        return centers;
+      }
+      
+      // 初始化引力中心
+      GRAVITY_CENTERS = generateGravityCenters();
+      
+      // 打印引力中心信息到控制台
+      console.log("引力中心数量: " + GRAVITY_CENTERS.length);
+      for (var i = 0; i < GRAVITY_CENTERS.length; i++) {
+        var c = GRAVITY_CENTERS[i];
+        console.log("中心 " + (i+1) + ": 位置(" + c.x.toFixed(0) + ", " + c.y.toFixed(0) + ", " + c.z.toFixed(0) + "), 质量 " + c.mass.toLocaleString());
+      }
+
+      // ==================== 按键交互配置 ====================
+
+      /**
+       * EXPLOSION_FORCE - 按键爆炸力大小
+       * 单位：任意单位
+       * 按键时对范围内粒子的推力大小
+       * 值越大，粒子被推得越远；值越小，粒子移动越轻微
+       * 影响范围由 EXPLOSION_RADIUS 决定
+       */
+      var EXPLOSION_FORCE = 8000;
+
+      /**
+       * EXPLOSION_RADIUS - 按键爆炸影响半径
+       * 单位：像素/单位距离
+       * 按键时产生爆炸效果的影响范围
+       * 值越大，能影响到的粒子越多；值越小，影响越集中
+       * 在此范围内的粒子会受到 EXPLOSION_FORCE 的推力
+       */
+      var EXPLOSION_RADIUS = 5000;
+
+      // 摄像机震动强度
+      var shakeIntensity = 1;
+
+      // 震动衰减系数 - 震动消失的速度
+      var shakeDecay = 0.97;
+
+      // 弹簧震动效果参数 - UI面板的弹性动画
+      var springShake = {
+        intensity: 0,
+        velocity: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 },
+        stiffness: 150, // 弹簧刚度
+        damping: 8, // 阻尼
+        mass: 1, // 质量
+        lowFreq: 12, // 低频震动频率
+        highFreq: 35, // 高频震动频率
+        highRatio: 0.3, // 高频占比
+      };
+
+      // UI面板原始位置
+      var panelOrigin = { x: -1000, y: 0, z: 0 };
+      var panelGroup = null;
+
+      // 摄像机配置
+      var cameraDistance = 8000; // 摄像机距离 (适应更大的星系)
+      var minCameraDistance = 1000; // 最近距离
+      var maxCameraDistance = 50000; // 最远距离
+      var zoomSpeed = 5; // 缩放速度
+
+      // 视角控制配置 (鼠标右键拖动)
+      var targetRotationX = 0; // 目标X轴旋转
+      var targetRotationY = 0; // 目标Y轴旋转
+      var rotationSpeed = 0.005; // 旋转灵敏度
+      var isDragging = false; // 是否正在拖动
+      var previousMouseX = 0; // 上一次鼠标X位置
+      var previousMouseY = 0; // 上一次鼠标Y位置
+
+      // ==================== 碰撞检测配置 ====================
+
+      /**
+       * ENABLE_COLLISION - 是否启用碰撞检测
+       * true = 启用碰撞检测
+       * false = 禁用碰撞检测（性能最高，但无碰撞效果）
+       */
+      var ENABLE_COLLISION = false;
+
+      /**
+       * COLLISION_RADIUS - 碰撞检测半径
+       * 单位：像素/单位距离
+       * 当两个粒子中心距离小于此值时判定为碰撞
+       * 值越大，碰撞越频繁；值越小，碰撞越稀有
+       */
+      var COLLISION_RADIUS = 8;
+
+      /**
+       * COLLISION_ELASTICITY - 碰撞弹性系数
+       * 范围：0.0 - 1.0
+       * 1.0 = 完全弹性碰撞（能量守恒，碰撞后速度不变）
+       * 0.0 = 完全非弹性碰撞（粒子粘在一起）
+       * 值越大，碰撞越"弹"；值越小，碰撞越"软"
+       */
+      var COLLISION_ELASTICITY = 0.95;
+
+      /**
+       * EXPLOSION_IMPACT - 爆炸冲击波强度系数
+       * 单位：任意单位
+       * 控制碰撞发生时产生的爆炸冲击波力度
+       * 值越大，爆炸越剧烈；值越小，爆炸越温和
+       */
+      var EXPLOSION_IMPACT = 100;
+
+      /**
+       * EXPLOSION_WAVE_RADIUS - 爆炸冲击波扩散半径
+       * 单位：像素/单位距离
+       * 碰撞产生的爆炸效果影响的范围大小
+       * 值越大，影响范围越广；值越小，影响范围越集中
+       */
+      var EXPLOSION_WAVE_RADIUS = 300;
+
+      // 可调节的碰撞爆炸参数
+      var COLLISION_FORCE = 50; // 碰撞弹开力度
+      var COLLISION_PARTICLE_COUNT = 50; // 碰撞爆炸粒子数量
+
+      /**
+       * EXPLOSION_FLASH_TIME - 碰撞闪光持续时间
+       * 单位：帧数
+       * 碰撞发生时粒子闪烁白色的持续时间
+       * 值越大，闪光持续越久；值越大，闪光越短
+       */
+      var EXPLOSION_FLASH_TIME = 200;
+
+      // 爆炸粒子系统
+      var explosionParticles = null;
+      var explosionPositions = [];
+      var explosionColors = [];
+      var explosionSizes = [];
+      var explosionVelocities = [];
+      var explosionLifetimes = [];
+
+      // 记录碰撞位置用于视觉效果
+      var collisionPositions = [];
+      var collisionFlashTimers = [];
+
+      // ==================== 全局变量 ====================
+
+      var scene,
+        camera,
+        renderer,
+        css3dRenderer,
+        starParticles,
+        trailLines,
+        clock;
+      var mouseX = 0,
+        mouseY = 0;
+      var totalCountEl, sessionTimeEl, keyListEl, emptyStateEl;
+      var fpsCounter;
+      var frameCount = 0,
+        lastFpsTime = 0;
+      var keyRecords = []; // 按键记录数组
+      var sessionStartTime = Date.now(); // 会话开始时间
+      var isFirstKey = true; // 是否是第一个按键
+      var particles = []; // 粒子物理数据
+
+      // ==================== 轨迹线配置 ====================
+
+      // 每条轨迹的线段数量 - 越多轨迹越长
+      var TRAIL_SEGMENTS = 10;
+
+      // 轨迹数量 - 参与绘制轨迹的粒子数
+      // (100000粒子太多，减少到2000条保持性能)
+      var TRAIL_COUNT = 10;
+
+      // 轨迹历史记录 - 存储每个轨迹的位置历史
+      var trailHistory = [];
+
+      // 碰撞检测相关变量
+      var collisionCount = 0; // 当前帧碰撞次数
+      var totalCollisionEnergy = 0; // 总碰撞能量
+
+      // 碰撞冷却 - 防止粒子连续碰撞导致消失
+      var COLLISION_COOLDOWN = 30; // 碰撞后多少帧内不再次碰撞
+      var particleCooldowns = []; // 每个粒子的冷却计数器
+
+      // 性能计数器
+      var gravityCalcCount = 0; // 引力计算次数
+      var collisionCheckCount = 0; // 碰撞检测次数
+      var gravityCalcEl = null; // 引力计算显示元素
+      var collisionCheckEl = null; // 碰撞检测显示元素
+      var performancePanel = null; // 性能面板DOM引用
+
+      // Perlin Noise
+      var perm = new Uint8Array(512);
+      var pArr = new Uint8Array(256);
+      for (var i = 0; i < 256; i++) pArr[i] = Math.floor(Math.random() * 256);
+      for (var i = 0; i < 512; i++) perm[i] = pArr[i & 255];
+
+      function fade(t) {
+        return t * t * t * (t * (t * 6 - 15) + 10);
+      }
+      function lerp(t, a, b) {
+        return a + t * (b - a);
+      }
+      function grad(hash, x, y, z) {
+        var h = hash & 15;
+        var u = h < 8 ? x : y;
+        var v = h < 4 ? y : h === 12 || h === 14 ? x : z;
+        return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+      }
+
+      function noise(x, y, z) {
+        var X = Math.floor(x) & 255,
+          Y = Math.floor(y) & 255,
+          Z = Math.floor(z) & 255;
+        x -= Math.floor(x);
+        y -= Math.floor(y);
+        z -= Math.floor(z);
+        var u = fade(x),
+          v = fade(y),
+          w = fade(z);
+        var A = perm[X] + Y,
+          AA = perm[A] + Z,
+          AB = perm[A + 1] + Z;
+        var B = perm[X + 1] + Y,
+          BA = perm[B] + Z,
+          BB = perm[B + 1] + Z;
+        return lerp(
+          w,
+          lerp(
+            v,
+            lerp(u, grad(perm[AA], x, y, z), grad(perm[BA], x - 1, y, z)),
+            lerp(
+              u,
+              grad(perm[AB], x, y - 1, z),
+              grad(perm[BB], x - 1, y - 1, z)
+            )
+          ),
+          lerp(
+            v,
+            lerp(
+              u,
+              grad(perm[AA + 1], x, y, z - 1),
+              grad(perm[BA + 1], x - 1, y, z - 1)
+            ),
+            lerp(
+              u,
+              grad(perm[AB + 1], x, y - 1, z - 1),
+              grad(perm[BB + 1], x - 1, y - 1, z - 1)
+            )
+          )
+        );
+      }
+
+      function init() {
+        var webglContainer = document.getElementById("webgl-container");
+        var css3dContainer = document.getElementById("css3d-container");
+        var width = window.innerWidth;
+        var height = window.innerHeight;
+
+        fpsCounter = document.getElementById("fps-counter");
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0a0a0f, 0.001);
+
+        camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 10000);
+        camera.position.z = 800;
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setClearColor(0x0a0a0f, 1);
+        webglContainer.appendChild(renderer.domElement);
+
+        css3dRenderer = new THREE.CSS3DRenderer();
+        css3dRenderer.setSize(width, height);
+        css3dRenderer.domElement.style.position = "absolute";
+        css3dRenderer.domElement.style.top = "0";
+        css3dRenderer.domElement.style.pointerEvents = "auto";
+        css3dContainer.appendChild(css3dRenderer.domElement);
+
+        clock = new THREE.Clock();
+        initParticles();
+        initTrailLines();
+        initExplosionParticles();
+        createControlPanel();
+
+        document.addEventListener("mousemove", onMouseMove);
+        window.addEventListener("resize", onWindowResize);
+        document.addEventListener("keydown", onKeyDown);
+        document.addEventListener("wheel", onMouseWheel, { passive: false });
+        document.addEventListener("mousedown", onMouseDown);
+        document.addEventListener("mouseup", onMouseUp);
+        document.addEventListener("mousemove", onMouseDrag);
+        document.addEventListener("contextmenu", function (e) {
+          e.preventDefault();
+        });
+
+        animate();
+        setInterval(updateFPS, 500);
+        setInterval(updateSessionTime, 1000);
+
+        console.log(
+          "CPU引力星系已启动: " + PARTICLE_COUNT.toLocaleString() + " 粒子"
+        );
+      }
+
+      // 定义星星聚集中心 - 银河系结构（旋臂分布）
+      // 基于引力中心 (500, 0, 500) 的相对位置
+      var CLUSTERS = [
+        // 银河中心 - 高密度（围绕引力中心）
+        { x: 500, y: 0, z: 500, weight: 2.0 },
+        // 核心外围 - 4条旋臂
+        { x: 1300, y: 0, z: 600, weight: 1.2 },
+        { x: 1100, y: 600, z: 450, weight: 1.2 },
+        { x: 300, y: 900, z: 580, weight: 1.2 },
+        { x: -200, y: 300, z: 440, weight: 1.2 },
+        // 旋臂外围 - 延伸区域
+        { x: 1900, y: 100, z: 650, weight: 0.8 },
+        { x: 1600, y: 1000, z: 420, weight: 0.8 },
+        { x: 100, y: 1600, z: 600, weight: 0.8 },
+        { x: -700, y: 600, z: 410, weight: 0.8 },
+        // 边缘区域
+        { x: 2500, y: 0, z: 700, weight: 0.4 },
+        { x: 2000, y: 1500, z: 400, weight: 0.4 },
+        { x: -100, y: 2200, z: 620, weight: 0.4 },
+        { x: -1300, y: 800, z: 390, weight: 0.4 },
+        { x: 500, y: -2000, z: 580, weight: 0.3 },
+        { x: 3000, y: 500, z: 500, weight: 0.2 },
+      ];
+
+      // 重新初始化粒子系统
+      function reinitParticles() {
+        // 移除旧的粒子系统
+        if (starParticles) {
+          scene.remove(starParticles);
+          starParticles.geometry.dispose();
+          starParticles.material.dispose();
+        }
         
-        // 引力常数 - 控制引力强度
-        var G = 2;
+        // 重置粒子数据
+        particles = [];
         
-        // 软化参数 - 防止粒子过于接近引力中心时力无限大
-        var SOFTENING = 30;
+        // 初始化新的粒子系统
+        initParticles();
         
-        // 阻尼系数 - 控制粒子运动衰减 (接近1表示阻尼小，粒子运动持久)
-        var DAMPING = 0.97;
+        // 重新初始化轨迹线（因为粒子数量变了）
+        trailHistory = [];
+        initTrailLines();
         
-        // 时间步长 - 每次物理模拟的时间增量
-        var DT = 0.3;
+        console.log("粒子系统已重新初始化: " + PARTICLE_COUNT.toLocaleString() + " 粒子");
+      }
+
+      function initParticles() {
+        // 如果粒子系统已存在，先移除
+        if (starParticles) {
+          scene.remove(starParticles);
+          starParticles.geometry.dispose();
+          starParticles.material.dispose();
+        }
         
-        // 引力中心 - 粒子围绕旋转的核心
-        // 放在摄像机前方 z=1500 的位置，模拟星系中心
-        var GRAVITY_CENTERS = [
-            { x: 5000, y: 0, z: 5000, mass: 20000000 },
-        ];
-        
-        // ==================== 按键交互配置 ====================
-        
-        // 爆炸力大小 - 按键时对粒子的推力
-        var EXPLOSION_FORCE = 300;
-        
-        // 爆炸影响半径 - 按键时影响周围粒子的范围
-        var EXPLOSION_RADIUS = 600;
-        
-        // 摄像机震动强度
-        var shakeIntensity = 1;
-        
-        // 震动衰减系数 - 震动消失的速度
-        var shakeDecay = 0.97;
-        
-        // 弹簧震动效果参数 - UI面板的弹性动画
-        var springShake = { 
-            intensity: 0, 
-            velocity: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 },
-            stiffness: 150,   // 弹簧刚度
-            damping: 8,       // 阻尼
-            mass: 1,          // 质量
-            lowFreq: 12,      // 低频震动频率
-            highFreq: 35,     // 高频震动频率
-            highRatio: 0.3    // 高频占比
+        var geometry = new THREE.BufferGeometry();
+        var positions = new Float32Array(PARTICLE_COUNT * 3);
+        var colors = new Float32Array(PARTICLE_COUNT * 3);
+        var sizes = new Float32Array(PARTICLE_COUNT);
+
+        // 预计算聚集区域的累积权重
+        var totalWeight = 0;
+        for (var i = 0; i < CLUSTERS.length; i++)
+          totalWeight += CLUSTERS[i].weight;
+
+        for (var i = 0; i < PARTICLE_COUNT; i++) {
+          // 根据权重随机选择一个聚集中心
+          var r = Math.random() * totalWeight;
+          var clusterIdx = 0;
+          var cumWeight = 0;
+          for (var j = 0; j < CLUSTERS.length; j++) {
+            cumWeight += CLUSTERS[j].weight;
+            if (r <= cumWeight) {
+              clusterIdx = j;
+              break;
+            }
+          }
+
+          var cluster = CLUSTERS[clusterIdx];
+
+          // 使用幂律分布产生聚集效果 (越靠近中心越密集)
+          var n = noise(i * 0.001, i * 0.002, i * 0.003);
+          var radius =
+            Math.pow(Math.random(), 1.5) * INITIAL_RADIUS * (0.4 + n * 0.6);
+          var angle = i * 0.03 + n * Math.PI * 2 + Math.random() * 0.5;
+          // 扩大z轴厚度范围到约 1000
+          var height =
+            (Math.pow(Math.random(), 1.8) - 0.5) *
+            100000 *
+            (1 - Math.abs(n) * 0.5);
+
+          // 在聚集中心附近添加螺旋结构，增加随机偏移
+          var spiralAngle = angle * (1 + Math.random() * 0.4);
+          var spiralRadius = radius * (0.6 + Math.random() * 0.8);
+
+          var px =
+            cluster.x +
+            Math.cos(spiralAngle) * spiralRadius +
+            (Math.random() - 0.5) * 250;
+          var py =
+            cluster.y +
+            Math.sin(spiralAngle) * spiralRadius +
+            (Math.random() - 0.5) * 250;
+          var pz = cluster.z + height + (Math.random() - 0.5) * 200;
+
+          // 质量分布：靠近中心的粒子质量更大，范围更大 (0.1 - 50)
+          var massDist = Math.pow(1 - radius / INITIAL_RADIUS, 0.5);
+          // 使用更宽的随机范围，并基于位置加权
+          var massRandom = Math.pow(Math.random(), 1.5); // 偏向小质量
+          var mass = 0.1 + (50 - 0.1) * (0.3 + massDist * 0.7) * massRandom;
+
+          // 根据聚集中心调整速度
+          var distFromCluster = Math.sqrt(px * px + py * py + pz * pz) + 1;
+          var tangentX = -py / distFromCluster;
+          var tangentY = px / distFromCluster;
+          var orbitSpeed = Math.sqrt((G * 5000) / distFromCluster) * 0.5;
+          var speed = orbitSpeed + (Math.random() - 0.5) * 15;
+
+          // 添加围绕多个中心的复杂运动
+          speed *= 1 + n * 0.2;
+
+          particles.push({
+            x: px,
+            y: py,
+            z: pz,
+            vx: tangentX * speed,
+            vy: tangentY * speed,
+            vz: (Math.random() - 0.5) * 2,
+            mass: mass,
+          });
+
+          positions[i * 3] = px;
+          positions[i * 3 + 1] = py;
+          positions[i * 3 + 2] = pz;
+
+          // 颜色基于质量和聚集程度
+          var color;
+          var inCore = distFromCluster < 300;
+          if (inCore) {
+            // 核心区域：更蓝更亮
+            if (mass > 5) color = new THREE.Color(0.2, 0.3, 1.0);
+            else if (mass > 2) color = new THREE.Color(0.3, 0.45, 1.0);
+            else color = new THREE.Color(0.5, 0.6, 1.0);
+          } else {
+            // 外部区域：橙黄色系
+            if (mass > 5) color = new THREE.Color(0.3, 0.4, 1.0);
+            else if (mass > 2) color = new THREE.Color(0.4, 0.55, 1.0);
+            else if (mass > 0.5) color = new THREE.Color(1.0, 0.8, 0.3);
+            else color = new THREE.Color(1.0, 0.35, 0.15);
+          }
+
+          colors[i * 3] = color.r;
+          colors[i * 3 + 1] = color.g;
+          colors[i * 3 + 2] = color.b;
+
+          sizes[i] = 2 + Math.sqrt(mass) * 4;
+        }
+
+        geometry.setAttribute(
+          "position",
+          new THREE.BufferAttribute(positions, 3)
+        );
+        geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+        geometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
+
+        var material = new THREE.PointsMaterial({
+          size: 15,
+          vertexColors: true,
+          sizeAttenuation: true,
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false, // 修复黑色包边的关键设置
+        });
+
+        material.onBeforeCompile = function (shader) {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <clipping_planes_fragment>",
+            "#include <clipping_planes_fragment>\nvec2 center = gl_PointCoord - vec2(0.5);\nfloat dist = length(center);\nif (dist > 0.5) discard;\n// 明显的辉光效果\nfloat glow = pow(1.0 - dist * 2.0, 1.5);\nfloat halo = exp(-dist * 5.0) * 0.6;\nfloat alpha = glow + halo;"
+          );
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "gl_FragColor = vec4( outgoingLight, diffuseColor.a );",
+            "gl_FragColor = vec4( outgoingLight * 5.0, alpha );"
+          );
         };
+
+        starParticles = new THREE.Points(geometry, material);
+        scene.add(starParticles);
+      }
+
+      // 初始化轨迹线系统
+      function initTrailLines() {
+        // 创建轨迹线的几何体
+        // 每个轨迹有 TRAIL_SEGMENTS 条线段，每条线段2个顶点
+        // 总共 TRAIL_COUNT 条轨迹
+        var positions = new Float32Array(TRAIL_COUNT * TRAIL_SEGMENTS * 2 * 3);
+        var colors = new Float32Array(TRAIL_COUNT * TRAIL_SEGMENTS * 2 * 3);
+
+        var geometry = new THREE.BufferGeometry();
+        geometry.setAttribute(
+          "position",
+          new THREE.BufferAttribute(positions, 3)
+        );
+        geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+        var material = new THREE.LineBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.8,
+          blending: THREE.AdditiveBlending,
+        });
+
+        trailLines = new THREE.LineSegments(geometry, material);
+        scene.add(trailLines);
+
+        // 初始化轨迹历史记录
+        for (var i = 0; i < TRAIL_COUNT; i++) {
+          trailHistory.push({
+            starIdx: Math.floor(Math.random() * PARTICLE_COUNT),
+            positions: [],
+          });
+        }
+
+        // 初始化碰撞冷却数组
+        for (var i = 0; i < PARTICLE_COUNT; i++) {
+          particleCooldowns.push(0);
+        }
+      }
+
+      // 更新轨迹线
+      function updateTrailLines() {
+        var positions = trailLines.geometry.attributes.position.array;
+        var colors = trailLines.geometry.attributes.color.array;
+        var starColors = starParticles.geometry.attributes.color.array;
+        var starPositions = starParticles.geometry.attributes.position.array;
+
+        for (var t = 0; t < TRAIL_COUNT; t++) {
+          var trail = trailHistory[t];
+
+          // 添加当前位置到历史
+          var starIdx = trail.starIdx;
+          trail.positions.push({
+            x: starPositions[starIdx * 3],
+            y: starPositions[starIdx * 3 + 1],
+            z: starPositions[starIdx * 3 + 2],
+          });
+
+          // 只保留最近的历史
+          if (trail.positions.length > TRAIL_SEGMENTS + 1) {
+            trail.positions.shift();
+          }
+
+          // 更新线段
+          var lineStartIdx = t * TRAIL_SEGMENTS * 2;
+
+          for (
+            var s = 0;
+            s < TRAIL_SEGMENTS && s < trail.positions.length - 1;
+            s++
+          ) {
+            var p1 = trail.positions[s];
+            var p2 = trail.positions[s + 1];
+
+            // 线段起点
+            positions[(lineStartIdx + s * 2) * 3] = p1.x;
+            positions[(lineStartIdx + s * 2) * 3 + 1] = p1.y;
+            positions[(lineStartIdx + s * 2) * 3 + 2] = p1.z;
+
+            // 线段终点
+            positions[(lineStartIdx + s * 2 + 1) * 3] = p2.x;
+            positions[(lineStartIdx + s * 2 + 1) * 3 + 1] = p2.y;
+            positions[(lineStartIdx + s * 2 + 1) * 3 + 2] = p2.z;
+
+            // 颜色渐变：越旧的越暗
+            var alpha = (s + 1) / trail.positions.length;
+            colors[(lineStartIdx + s * 2) * 3] =
+              starColors[starIdx * 3] * alpha;
+            colors[(lineStartIdx + s * 2) * 3 + 1] =
+              starColors[starIdx * 3 + 1] * alpha;
+            colors[(lineStartIdx + s * 2) * 3 + 2] =
+              starColors[starIdx * 3 + 2] * alpha;
+
+            colors[(lineStartIdx + s * 2 + 1) * 3] =
+              starColors[starIdx * 3] * alpha;
+            colors[(lineStartIdx + s * 2 + 1) * 3 + 1] =
+              starColors[starIdx * 3 + 1] * alpha;
+            colors[(lineStartIdx + s * 2 + 1) * 3 + 2] =
+              starColors[starIdx * 3 + 2] * alpha;
+          }
+        }
+
+        trailLines.geometry.attributes.position.needsUpdate = true;
+        trailLines.geometry.attributes.color.needsUpdate = true;
+      }
+
+      // ==================== N-body 万有引力系统 ====================
+
+      /**
+       * ENABLE_GRAVITY - 是否启用粒子间引力计算（N-body）
+       * true = 启用N-body引力（计算所有粒子间的相互引力）
+       * false = 禁用N-body引力（性能最高）
+       */
+      var ENABLE_GRAVITY = false;
+
+      /**
+       * ENABLE_GRAVITY_CENTERS - 是否启用引力中心
+       * true = 启用引力中心（粒子会被吸引到引力中心）
+       * false = 禁用引力中心（粒子仅做惯性运动）
+       */
+      var ENABLE_GRAVITY_CENTERS = true;
+
+      /**
+       * GRAVITY_CULLING_DISTANCE - 引力计算距离屏蔽阈值
+       * 单位：单位距离
+       * 当两个粒子距离超过此值时，跳过它们之间的引力计算
+       * 值越小，跳过的计算越多，性能越好，但精度越低
+       * 仅在 ENABLE_GRAVITY = true 且 ENABLE_GRAVITY_CULLING = true 时生效
+       */
+      var GRAVITY_CULLING_DISTANCE = 1;
+
+      /**
+       * ENABLE_GRAVITY_CULLING - 是否启用引力距离屏蔽
+       * true = 启用（高性能模式）
+       * false = 禁用（完整N-body，仅用于对比）
+       * 仅在 ENABLE_GRAVITY = true 时生效
+       */
+      var ENABLE_GRAVITY_CULLING = true;
+
+      function updateParticles() {
+        var positions = starParticles.geometry.attributes.position.array;
+        var n = particles.length;
+
+        // 重置每帧的加速度累加器
+        var accelerations = new Float32Array(n * 3);
+
+        // 重置计数器
+        gravityCalcCount = 0;
+
+        // ===== 引力中心引力 =====
+        if (ENABLE_GRAVITY_CENTERS) {
+          for (var i = 0; i < n; i++) {
+            var p = particles[i];
+            for (var c = 0; c < GRAVITY_CENTERS.length; c++) {
+              var center = GRAVITY_CENTERS[c];
+              var dx = center.x - p.x;
+              var dy = center.y - p.y;
+              var dz = center.z - p.z;
+              var distSq = dx * dx + dy * dy + dz * dz;
+              var dist = Math.sqrt(distSq);
+
+              // 万有引力公式 F = G * M * m / r²
+              var forceMag = (G * center.mass * p.mass) / (distSq + SOFTENING);
+              forceMag = Math.min(forceMag, 100.0); // 限制最大力
+
+              var fx = (dx / dist) * forceMag;
+              var fy = (dy / dist) * forceMag;
+              var fz = (dz / dist) * forceMag;
+
+              // 应用到加速度
+              accelerations[i * 3] += fx / p.mass;
+              accelerations[i * 3 + 1] += fy / p.mass;
+              accelerations[i * 3 + 2] += fz / p.mass;
+            }
+          }
+          gravityCalcCount += n * GRAVITY_CENTERS.length;
+        }
+
+        // ===== 粒子间N-body引力 =====
+        if (ENABLE_GRAVITY) {
+          // N-body 引力计算：每个粒子受其他所有粒子吸引
+          // F = G * m1 * m2 / r²
+          for (var i = 0; i < n; i++) {
+            var pi = particles[i];
+            for (var j = i + 1; j < n; j++) {
+              var pj = particles[j];
+
+              var dx = pj.x - pi.x;
+              var dy = pj.y - pi.y;
+              var dz = pj.z - pi.z;
+
+              // ===== 引力距离屏蔽 =====
+              // 如果启用了屏蔽且距离超过阈值，跳过此对粒子的引力计算
+              if (ENABLE_GRAVITY_CULLING) {
+                var distSq = dx * dx + dy * dy + dz * dz;
+                if (
+                  distSq >
+                  GRAVITY_CULLING_DISTANCE * GRAVITY_CULLING_DISTANCE
+                ) {
+                  continue; // 跳过太远的粒子对
+                }
+              }
+              // ===== 屏蔽结束 =====
+
+              var distSqSoft = dx * dx + dy * dy + dz * dz + SOFTENING;
+              var dist = Math.sqrt(distSqSoft);
+
+              // 万有引力公式
+              var forceMag = (G * pi.mass * pj.mass) / distSqSoft;
+              forceMag = Math.min(forceMag, 50.0); // 限制最大力
+
+              var fx = (dx / dist) * forceMag;
+              var fy = (dy / dist) * forceMag;
+              var fz = (dz / dist) * forceMag;
+
+              // 累加加速度 (a = F/m)
+              accelerations[i * 3] += fx / pi.mass;
+              accelerations[i * 3 + 1] += fy / pi.mass;
+              accelerations[i * 3 + 2] += fz / pi.mass;
+
+              accelerations[j * 3] -= fx / pj.mass;
+              accelerations[j * 3 + 1] -= fy / pj.mass;
+              accelerations[j * 3 + 2] -= fz / pj.mass;
+
+              gravityCalcCount++;
+            }
+          }
+        }
+
+        // 应用加速度到速度，并更新位置
+        for (var i = 0; i < n; i++) {
+          var p = particles[i];
+
+          // 应用加速度
+          p.vx += accelerations[i * 3] * DT;
+          p.vy += accelerations[i * 3 + 1] * DT;
+          p.vz += accelerations[i * 3 + 2] * DT;
+
+          // 应用阻尼
+          p.vx *= DAMPING;
+          p.vy *= DAMPING;
+          p.vz *= DAMPING;
+
+          // 更新位置
+          p.x += p.vx * DT;
+          p.y += p.vy * DT;
+          p.z += p.vz * DT;
+
+          // 边界约束（软边界，防止粒子飞太远）
+          // 移除硬性边界限制，让粒子可以自由运动
+          // 如果需要限制，可以增大此值
+          var distFromCenter = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+          var MAX_DISTANCE = INITIAL_RADIUS * 20; // 扩大20倍
+          if (distFromCenter > MAX_DISTANCE) {
+            var scale = (MAX_DISTANCE * 0.9) / distFromCenter;
+            p.x *= scale;
+            p.y *= scale;
+            p.z *= scale;
+            p.vx *= 0.8;
+            p.vy *= 0.8;
+            p.vz *= 0.8;
+          }
+
+          positions[i * 3] = p.x;
+          positions[i * 3 + 1] = p.y;
+          positions[i * 3 + 2] = p.z;
+        }
+
+        starParticles.geometry.attributes.position.needsUpdate = true;
+      }
+
+      // ==================== 碰撞检测与爆炸系统 ====================
+
+      // 空间网格分区 - 用于优化碰撞检测
+      // 将空间划分为网格，只检测同一网格及相邻网格内的粒子碰撞
+      // 复杂度从 O(n²) 降低到 O(n)
+      var SPATIAL_GRID_SIZE = COLLISION_RADIUS * 4; // 网格大小 = 碰撞半径的4倍
+      var spatialGrid = {}; // 空间哈希网格 { "x,y,z": [particleIndices...] }
+      var gridCells = []; // 存储当前帧使用的网格单元，用于快速清空
+
+      // 处理两个粒子的碰撞
+      function processCollision(i, j, positions, colors) {
+        var p1 = particles[i];
+        var p2 = particles[j];
+
+        // 检查冷却
+        if (particleCooldowns[i] > 0 || particleCooldowns[j] > 0) return;
+
+        var dx = p2.x - p1.x;
+        var dy = p2.y - p1.y;
+        var dz = p2.z - p1.z;
+        var distSq = dx * dx + dy * dy + dz * dz;
+        var radSq = COLLISION_RADIUS * COLLISION_RADIUS;
+
+        // 检查碰撞
+        if (distSq < radSq) {
+          var dist = Math.sqrt(distSq);
+          if (dist < 0.001) dist = 0.001;
+
+          // 计算相对速度
+          var dvx = p1.vx - p2.vx;
+          var dvy = p1.vy - p2.vy;
+          var dvz = p1.vz - p2.vz;
+          var relVelSq = dvx * dvx + dvy * dvy + dvz * dvz;
+          var relVel = Math.sqrt(relVelSq);
+
+          // 计算碰撞能量
+          var collisionEnergy = relVel * (p1.mass + p2.mass) * 0.5;
+          totalCollisionEnergy += collisionEnergy;
+
+          // 弹性碰撞响应
+          var nx = dx / dist;
+          var ny = dy / dist;
+          var nz = dz / dist;
+
+          // 相对速度在碰撞法线方向的分量
+          var velAlongNormal = dvx * nx + dvy * ny + dvz * nz;
+
+          // 如果粒子正在分离，不处理
+          if (velAlongNormal > 0) return;
+
+          // 恢复系数
+          var e = COLLISION_ELASTICITY;
+
+          // 冲量标量
+          var jVal = (-(1 + e) * velAlongNormal) / (1 / p1.mass + 1 / p2.mass);
+
+          // 应用冲量
+          var impulseX = jVal * nx;
+          var impulseY = jVal * ny;
+          var impulseZ = jVal * nz;
+
+          p1.vx += impulseX / p1.mass;
+          p1.vy += impulseY / p1.mass;
+          p1.vz += impulseZ / p1.mass;
+          p2.vx -= impulseX / p2.mass;
+          p2.vy -= impulseY / p2.mass;
+          p2.vz -= impulseZ / p2.mass;
+
+          // 分离重叠的粒子 - 增强分离效果
+          var separationDist = COLLISION_RADIUS * 2.5;
+          var separationX = nx * separationDist;
+          var separationY = ny * separationDist;
+          var separationZ = nz * separationDist;
+          p1.x -= separationX;
+          p1.y -= separationY;
+          p1.z -= separationZ;
+          p2.x += separationX;
+          p2.y += separationY;
+          p2.z += separationZ;
+
+          // 添加额外的爆炸推力 (使用可调节参数)
+          p1.vx -= (nx * COLLISION_FORCE) / p1.mass;
+          p1.vy -= (ny * COLLISION_FORCE) / p1.mass;
+          p1.vz -= (nz * COLLISION_FORCE) / p1.mass;
+          p2.vx += (nx * COLLISION_FORCE) / p2.mass;
+          p2.vy += (ny * COLLISION_FORCE) / p2.mass;
+          p2.vz += (nz * COLLISION_FORCE) / p2.mass;
+
+          // 设置碰撞冷却
+          particleCooldowns[i] = COLLISION_COOLDOWN;
+          particleCooldowns[j] = COLLISION_COOLDOWN;
+
+          // 碰撞计数
+          collisionCount++;
+
+          // 创建爆炸效果
+          createCollisionExplosion(
+            (p1.x + p2.x) * 0.5,
+            (p1.y + p2.y) * 0.5,
+            (p1.z + p2.z) * 0.5,
+            collisionEnergy,
+            p1.mass + p2.mass
+          );
+
+          // 碰撞粒子闪烁白色
+          var flashIntensity = Math.min(collisionEnergy * 0.1, 1);
+          colors[i * 3] = Math.min(colors[i * 3] + flashIntensity * 0.5, 1);
+          colors[i * 3 + 1] = Math.min(
+            colors[i * 3 + 1] + flashIntensity * 0.5,
+            1
+          );
+          colors[i * 3 + 2] = Math.min(colors[i * 3 + 2] + flashIntensity, 1);
+          colors[j * 3] = Math.min(colors[j * 3] + flashIntensity * 0.5, 1);
+          colors[j * 3 + 1] = Math.min(
+            colors[j * 3 + 1] + flashIntensity * 0.5,
+            1
+          );
+          colors[j * 3 + 2] = Math.min(colors[j * 3 + 2] + flashIntensity, 1);
+        }
+      }
+
+      // 检测并处理所有粒子间的碰撞 - 使用空间网格分区优化
+      function handleCollisions() {
+        // 如果禁用碰撞检测，直接返回
+        if (!ENABLE_COLLISION) {
+          collisionCount = 0;
+          totalCollisionEnergy = 0;
+          collisionCheckCount = 0;
+          return;
+        }
+
+        collisionCount = 0;
+        totalCollisionEnergy = 0;
+        var positions = starParticles.geometry.attributes.position.array;
+        var colors = starParticles.geometry.attributes.color.array;
+        var n = particles.length;
+
+        // 重置碰撞检测计数器
+        collisionCheckCount = 0;
+
+        // 减少所有粒子的冷却计数
+        for (var i = 0; i < n; i++) {
+          if (particleCooldowns[i] > 0) particleCooldowns[i]--;
+        }
+
+        // ===== 构建空间网格 =====
+        spatialGrid = {};
+        gridCells = [];
+
+        for (var i = 0; i < n; i++) {
+          var p = particles[i];
+
+          // 计算粒子所在的网格坐标
+          var gx = Math.floor(p.x / SPATIAL_GRID_SIZE);
+          var gy = Math.floor(p.y / SPATIAL_GRID_SIZE);
+          var gz = Math.floor(p.z / SPATIAL_GRID_SIZE);
+
+          // 生成网格键
+          var gridKey = gx + "," + gy + "," + gz;
+
+          // 如果是新网格，记录到 gridCells
+          if (spatialGrid[gridKey] === undefined) {
+            spatialGrid[gridKey] = [];
+            gridCells.push(gridKey);
+          }
+
+          spatialGrid[gridKey].push(i);
+        }
+
+        // ===== 检测碰撞 - 只检测相邻网格 =====
+        var checkedPairs = new Set(); // 避免重复检测
+
+        for (var i = 0; i < gridCells.length; i++) {
+          var cellKey = gridCells[i];
+          var cellParts = cellKey.split(",");
+          var gx = parseInt(cellParts[0]);
+          var gy = parseInt(cellParts[1]);
+          var gz = parseInt(cellParts[2]);
+
+          var cellParticles = spatialGrid[cellKey];
+          if (!cellParticles || cellParticles.length === 0) continue;
+
+          // 检查当前网格及相邻的27个网格 (3×3×3)
+          for (var dx = -1; dx <= 1; dx++) {
+            for (var dy = -1; dy <= 1; dy++) {
+              for (var dz = -1; dz <= 1; dz++) {
+                var neighborKey = gx + dx + "," + (gy + dy) + "," + (gz + dz);
+                var neighborParticles = spatialGrid[neighborKey];
+
+                if (!neighborParticles || neighborParticles.length === 0)
+                  continue;
+
+                // 检测当前网格粒子与相邻网格粒子的碰撞
+                for (var a = 0; a < cellParticles.length; a++) {
+                  var idx1 = cellParticles[a];
+
+                  // 如果是同一个网格，只检测 j > i 避免重复
+                  // 如果是不同网格，检测所有组合
+                  var startJ = neighborKey === cellKey ? a + 1 : 0;
+
+                  for (var b = startJ; b < neighborParticles.length; b++) {
+                    var idx2 = neighborParticles[b];
+
+                    // 创建唯一键避免重复检测
+                    var pairKey =
+                      idx1 < idx2 ? idx1 + "-" + idx2 : idx2 + "-" + idx1;
+                    if (checkedPairs.has(pairKey)) continue;
+                    checkedPairs.add(pairKey);
+
+                    collisionCheckCount++;
+                    processCollision(idx1, idx2, positions, colors);
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // 更新颜色缓冲区
+        if (collisionCount > 0) {
+          starParticles.geometry.attributes.color.needsUpdate = true;
+        }
+      }
+
+      // 爆炸冲击波参数
+      var EXPLOSION_WAVE_FORCE = 500; // 爆炸冲击波推力
+      var EXPLOSION_WAVE_RADIUS = 500; // 爆炸冲击波影响半径（优化：减小范围，使用空间网格查找）
+
+      // 创建碰撞爆炸效果
+      function createCollisionExplosion(x, y, z, energy, totalMass) {
+        // 根据碰撞能量决定爆炸规模 (使用可调节参数)
+        var particleCount = Math.min(Math.floor(energy * 2), COLLISION_PARTICLE_COUNT);
+        var explosionForce = Math.min(energy * 20, 200);
+
+        // 触发摄像机震动（强碰撞时）
+        var shakeAmount = Math.min(energy * 0.5, 10);
+        if (shakeAmount > 2 && Math.random() < 0.3) {
+          shakeIntensity = Math.max(shakeIntensity, shakeAmount);
+        }
+
+        // ===== 爆炸冲击波：推开爆炸范围内的附近粒子（使用空间网格优化） =====
+        var waveRadius = EXPLOSION_WAVE_RADIUS;
+        var waveForce = EXPLOSION_WAVE_FORCE * (1 + energy * 0.1);
         
-        // UI面板原始位置
-        var panelOrigin = { x: 0, y: 0, z: 0 };
-        var panelGroup = null;
+        // 使用空间网格查找附近的粒子
+        var gridSize = waveRadius * 2; // 网格大小
+        var gx = Math.floor(x / gridSize);
+        var gy = Math.floor(y / gridSize);
+        var gz = Math.floor(z / gridSize);
         
-        // 摄像机配置
-        var cameraDistance = 800;    // 摄像机距离
-        var minCameraDistance = 200; // 最近距离
-        var maxCameraDistance = 3000; // 最远距离
-        var zoomSpeed = 0.5;         // 缩放速度
-        
-        // 视角控制配置 (鼠标右键拖动)
-        var targetRotationX = 0;     // 目标X轴旋转
-        var targetRotationY = 0;     // 目标Y轴旋转
-        var rotationSpeed = 0.005;   // 旋转灵敏度
-        var isDragging = false;      // 是否正在拖动
-        var previousMouseX = 0;      // 上一次鼠标X位置
-        var previousMouseY = 0;      // 上一次鼠标Y位置
-        
-        // ==================== 全局变量 ====================
-        
-        var scene, camera, renderer, css3dRenderer, starParticles, trailLines, clock;
-        var mouseX = 0, mouseY = 0;
-        var totalCountEl, sessionTimeEl, keyListEl, emptyStateEl;
-        var fpsCounter;
-        var frameCount = 0, lastFpsTime = 0;
-        var keyRecords = [];           // 按键记录数组
-        var sessionStartTime = Date.now();  // 会话开始时间
-        var isFirstKey = true;         // 是否是第一个按键
-        var particles = [];            // 粒子物理数据
-        
-        // ==================== 轨迹线配置 ====================
-        
-        // 每条轨迹的线段数量 - 越多轨迹越长
-        var TRAIL_SEGMENTS = 10;
-        
-        // 轨迹数量 - 参与绘制轨迹的粒子数
-        // (100000粒子太多，减少到2000条保持性能)
-        var TRAIL_COUNT = 2000;
-        
-        // 轨迹历史记录 - 存储每个轨迹的位置历史
-        var trailHistory = [];
-        
-        // Perlin Noise
-        var perm = new Uint8Array(512);
-        var pArr = new Uint8Array(256);
-        for (var i = 0; i < 256; i++) pArr[i] = Math.floor(Math.random() * 256);
-        for (var i = 0; i < 512; i++) perm[i] = pArr[i & 255];
-        
-        function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
-        function lerp(t, a, b) { return a + t * (b - a); }
-        function grad(hash, x, y, z) {
-            var h = hash & 15;
-            var u = h < 8 ? x : y;
-            var v = h < 4 ? y : (h === 12 || h === 14 ? x : z);
-            return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+        // 检查相邻的27个网格
+        for (var dx = -1; dx <= 1; dx++) {
+          for (var dy = -1; dy <= 1; dy++) {
+            for (var dz = -1; dz <= 1; dz++) {
+              var neighborKey = (gx + dx) + "," + (gy + dy) + "," + (gz + dz);
+              var neighborParticles = spatialGrid[neighborKey];
+              
+              if (!neighborParticles) continue;
+              
+              for (var i = 0; i < neighborParticles.length; i++) {
+                var idx = neighborParticles[i];
+                var p = particles[idx];
+                
+                // 计算到爆炸中心的距离
+                var distX = p.x - x;
+                var distY = p.y - y;
+                var distZ = p.z - z;
+                var dist = Math.sqrt(distX * distX + distY * distY + distZ * distZ);
+                
+                if (dist < waveRadius && dist > 0.1) {
+                  // 冲击波力度随距离衰减
+                  var force = waveForce * (1 - dist / waveRadius) / p.mass;
+                  p.vx += (distX / dist) * force;
+                  p.vy += (distY / dist) * force;
+                  p.vz += (distZ / dist) * force;
+                }
+              }
+            }
+          }
+        }
+
+        // 为每个碰撞创建爆炸粒子
+        for (var i = 0; i < particleCount; i++) {
+          var angle = Math.random() * Math.PI * 2;
+          var elevation = (Math.random() - 0.5) * Math.PI;
+          var speed = Math.random() * explosionForce;
+
+          var vx = Math.cos(angle) * Math.cos(elevation) * speed;
+          var vy = Math.sin(angle) * Math.cos(elevation) * speed;
+          var vz = Math.sin(elevation) * speed;
+
+          explosionPositions.push({ x: x, y: y, z: z });
+          explosionVelocities.push({ x: vx, y: vy, z: vz });
+          explosionLifetimes.push(1.0);
+
+          // 爆炸颜色：能量越高越白
+          var t = Math.random();
+          var r = 1.0,
+            g = 0.3 + t * 0.7,
+            b = t * 0.5;
+          explosionColors.push({ r: r, g: g, b: b });
+          explosionSizes.push(Math.random() * 8 + 4);
+        }
+      }
+
+      // 初始化爆炸粒子系统
+      function initExplosionParticles() {
+        var maxParticles = 50000; // 最大爆炸粒子数
+        var geometry = new THREE.BufferGeometry();
+        var positions = new Float32Array(maxParticles * 3);
+        var colors = new Float32Array(maxParticles * 3);
+        var sizes = new Float32Array(maxParticles);
+
+        geometry.setAttribute(
+          "position",
+          new THREE.BufferAttribute(positions, 3)
+        );
+        geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+        geometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
+
+        var material = new THREE.PointsMaterial({
+          size: 10,
+          vertexColors: true,
+          sizeAttenuation: true,
+          transparent: true,
+          opacity: 1.0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+
+        material.onBeforeCompile = function (shader) {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <clipping_planes_fragment>",
+            "#include <clipping_planes_fragment>\nvec2 center = gl_PointCoord - vec2(0.5);\nfloat dist = length(center);\nif (dist > 0.5) discard;\nfloat glow = pow(1.0 - dist * 2.0, 2.0);\nfloat alpha = glow;"
+          );
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "gl_FragColor = vec4( outgoingLight, diffuseColor.a );",
+            "gl_FragColor = vec4( outgoingLight * 3.0, alpha * diffuseColor.a );"
+          );
+        };
+
+        explosionParticles = new THREE.Points(geometry, material);
+        explosionParticles.userData.maxParticles = maxParticles;
+        scene.add(explosionParticles);
+      }
+
+      // 更新爆炸粒子
+      function updateExplosionParticles(delta) {
+        if (!explosionParticles || explosionPositions.length === 0) return;
+
+        var positions = explosionParticles.geometry.attributes.position.array;
+        var colors = explosionParticles.geometry.attributes.color.array;
+        var sizes = explosionParticles.geometry.attributes.size.array;
+        var maxParticles = explosionParticles.userData.maxParticles;
+
+        // 更新现有粒子
+        for (var i = explosionPositions.length - 1; i >= 0; i--) {
+          var vel = explosionVelocities[i];
+          var pos = explosionPositions[i];
+          var life = explosionLifetimes[i];
+
+          // 更新位置
+          pos.x += vel.x * delta;
+          pos.y += vel.y * delta;
+          pos.z += vel.z * delta;
+
+          // 减速
+          vel.x *= 0.95;
+          vel.y *= 0.95;
+          vel.z *= 0.95;
+
+          // 衰减生命周期
+          life -= delta * 2;
+          explosionLifetimes[i] = life;
+
+          // 移除死亡粒子
+          if (life <= 0) {
+            explosionPositions.splice(i, 1);
+            explosionVelocities.splice(i, 1);
+            explosionColors.splice(i, 1);
+            explosionSizes.splice(i, 1);
+            explosionLifetimes.splice(i, 1);
+          }
+        }
+
+        // 更新几何体
+        var count = Math.min(explosionPositions.length, maxParticles);
+        for (var i = 0; i < count; i++) {
+          var pos = explosionPositions[i];
+          var col = explosionColors[i];
+          var size = explosionSizes[i];
+          var life = explosionLifetimes[i];
+
+          positions[i * 3] = pos.x;
+          positions[i * 3 + 1] = pos.y;
+          positions[i * 3 + 2] = pos.z;
+
+          colors[i * 3] = col.r * life;
+          colors[i * 3 + 1] = col.g * life;
+          colors[i * 3 + 2] = col.b * life;
+
+          sizes[i] = size * life;
+        }
+
+        // 隐藏未使用的粒子
+        for (var i = count; i < maxParticles; i++) {
+          sizes[i] = 0;
+        }
+
+        explosionParticles.geometry.attributes.position.needsUpdate = true;
+        explosionParticles.geometry.attributes.color.needsUpdate = true;
+        explosionParticles.geometry.attributes.size.needsUpdate = true;
+        explosionParticles.geometry.setDrawRange(0, count);
+      }
+
+      // 创建折叠式分区
+      function createCollapsibleSection(title, content, id, defaultCollapsed) {
+        var section = document.createElement("div");
+        section.className = "panel-section" + (defaultCollapsed ? " collapsed" : "");
+        section.id = id;
+
+        var header = document.createElement("div");
+        header.className = "panel-section-header";
+        header.onclick = function() {
+          section.classList.toggle("collapsed");
+        };
+        header.innerHTML =
+          '<span class="panel-section-title">' + title + '</span>' +
+          '<span class="panel-section-toggle">▼</span>';
+
+        var contentDiv = document.createElement("div");
+        contentDiv.className = "panel-section-content";
+        contentDiv.innerHTML = content;
+
+        section.appendChild(header);
+        section.appendChild(contentDiv);
+        return section;
+      }
+
+      // 创建左侧固定控制面板
+      function createControlPanel() {
+        var panel = document.createElement("div");
+        panel.className = "control-panel";
+        panel.id = "controlPanel";
+
+        // 标题
+        var title = document.createElement("div");
+        title.style.cssText = "margin-bottom: 15px; text-align: center;";
+        title.innerHTML =
+          '<div style="font-size: 1.4rem; font-weight: 700; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; letter-spacing: 2px;">引 力 星 系</div>' +
+          '<div style="font-size: 0.7rem; color: var(--text-dim); margin-top: 4px;">CPU 物理模拟</div>';
+        panel.appendChild(title);
+
+        // 快捷工具栏
+        var toolbar = document.createElement("div");
+        toolbar.className = "quick-toolbar";
+        toolbar.innerHTML =
+          '<button class="quick-btn quick-btn-clear" onclick="clearRecords()">清空</button>' +
+          '<button class="quick-btn quick-btn-copy" onclick="copyRecords()">复制</button>' +
+          '<button class="quick-btn quick-btn-export" onclick="exportRecords()">导出</button>';
+        panel.appendChild(toolbar);
+
+        // 性能统计 - 默认展开
+        var statsContent =
+          '<div class="stats-grid">' +
+          '<div class="stat-card"><div id="fpsDisplay" class="stat-value" style="color: var(--primary);">60</div><div class="stat-label">FPS</div></div>' +
+          '<div class="stat-card"><div id="particleCountDisplay" class="stat-value" style="color: var(--secondary);">' + PARTICLE_COUNT.toLocaleString() + '</div><div class="stat-label">粒子数</div></div>' +
+          '<div class="stat-card"><div id="gravityCalc" class="stat-value" style="color: var(--accent);">0</div><div class="stat-label">引力/帧</div></div>' +
+          '<div class="stat-card"><div id="collisionCheck" class="stat-value" style="color: #ffaa6b;">0</div><div class="stat-label">碰撞/帧</div></div></div>';
+        panel.appendChild(createCollapsibleSection("性能监控", statsContent, "statsSection", false));
+
+        // 物理参数 - 默认展开
+        var physicsContent =
+          createParamRow("引力常数 (G)", "gVal", G.toFixed(1), "primary", 0.1, 5, 0.1, G, "G") +
+          createParamRow("阻尼系数", "dampingVal", DAMPING.toFixed(2), "primary", 0.9, 0.999, 0.001, DAMPING, "damping") +
+          createParamRow("软化参数", "softeningVal", SOFTENING, "primary", 1, 100, 1, SOFTENING, "softening") +
+          createParamRow("时间步长 (DT)", "dtVal", DT.toFixed(2), "primary", 0.01, 0.5, 0.01, DT, "dt");
+        panel.appendChild(createCollapsibleSection("物理参数", physicsContent, "physicsSection", false));
+
+        // 按键交互 - 默认展开
+        var interactionContent =
+          createParamRow("爆炸力", "explosionForceVal", EXPLOSION_FORCE, "secondary", 100, 50000, 100, EXPLOSION_FORCE, "explosionForce") +
+          createParamRow("爆炸范围", "explosionRadiusVal", EXPLOSION_RADIUS, "secondary", 500, 10000, 100, EXPLOSION_RADIUS, "explosionRadius") +
+          createParamRow("震动强度", "shakeIntensityVal", shakeIntensity, "#ffaa6b", 1, 50, 1, shakeIntensity, "shakeIntensity") +
+          createParamRow("震动衰减", "shakeDecayVal", shakeDecay.toFixed(2), "#ffaa6b", 0.8, 0.99, 0.01, shakeDecay, "shakeDecay");
+        panel.appendChild(createCollapsibleSection("按键交互", interactionContent, "interactionSection", false));
+
+        // 碰撞检测
+        var collisionContent =
+          createToggleRow("启用碰撞", "enableCollision", ENABLE_COLLISION, "enableCollision") +
+          createParamRow("碰撞半径", "collisionRadiusVal", COLLISION_RADIUS, "accent", 1, 50, 1, COLLISION_RADIUS, "collisionRadius") +
+          createParamRow("碰撞弹性", "collisionElasticityVal", COLLISION_ELASTICITY.toFixed(2), "accent", 0, 1, 0.05, COLLISION_ELASTICITY, "collisionElasticity") +
+          createParamRow("冲击波范围", "waveRadiusVal", EXPLOSION_WAVE_RADIUS, "#ffaa6b", 100, 2000, 50, EXPLOSION_WAVE_RADIUS, "waveRadius") +
+          createParamRow("冲击波威力", "waveForceVal", EXPLOSION_WAVE_FORCE, "#ffaa6b", 100, 2000, 50, EXPLOSION_WAVE_FORCE, "waveForce") +
+          createParamRow("爆炸威力", "collisionForceVal", COLLISION_FORCE, "#ffaa6b", 10, 500, 10, COLLISION_FORCE, "collisionForce") +
+          createParamRow("粒子数量", "collisionParticleVal", COLLISION_PARTICLE_COUNT, "#ffaa6b", 10, 200, 10, COLLISION_PARTICLE_COUNT, "collisionParticleCount");
+        panel.appendChild(createCollapsibleSection("碰撞检测", collisionContent, "collisionSection", true));
+
+        // 引力中心
+        var centerContent =
+          createToggleRow("启用引力", "enableGravityCenters", ENABLE_GRAVITY_CENTERS, "enableGravityCenters") +
+          createParamRow("中心数量", "gravityCenterCountVal", GRAVITY_CENTER_COUNT, "primary", 0, 10, 1, GRAVITY_CENTER_COUNT, "gravityCenterCount") +
+          createParamRow("分布范围", "gravityCenterSpreadVal", GRAVITY_CENTER_SPREAD, "primary", 1000, 10000, 500, GRAVITY_CENTER_SPREAD, "gravityCenterSpread");
+        panel.appendChild(createCollapsibleSection("引力中心", centerContent, "centerSection", true));
+
+        // 视角控制
+        var viewContent =
+          createParamRow("距离", "cameraDistanceVal", cameraDistance, "secondary", 1000, 50000, 500, cameraDistance, "cameraDistance") +
+          createParamRow("灵敏度", "rotationSpeedVal", (rotationSpeed * 1000).toFixed(0), "secondary", 1, 20, 1, rotationSpeed * 1000, "rotationSpeed");
+        panel.appendChild(createCollapsibleSection("视角控制", viewContent, "viewSection", true));
+
+        // 轨迹效果
+        var trailContent =
+          createParamRow("轨迹数量", "trailCountVal", TRAIL_COUNT, "accent", 0, 100, 1, TRAIL_COUNT, "trailCount") +
+          createParamRow("轨迹长度", "trailSegmentsVal", TRAIL_SEGMENTS, "accent", 5, 50, 1, TRAIL_SEGMENTS, "trailSegments");
+        panel.appendChild(createCollapsibleSection("轨迹效果", trailContent, "trailSection", true));
+
+        // 粒子系统
+        var particleContent = createParamRow("粒子数量", "particleCountVal", PARTICLE_COUNT.toLocaleString(), "accent", 10000, 500000, 10000, PARTICLE_COUNT, "particleCount");
+        panel.appendChild(createCollapsibleSection("粒子系统", particleContent, "particleSection", false));
+
+        // 按键记录 - 默认展开
+        var recordContent =
+          '<div id="keyListContainer" style="height: 150px; overflow-y: auto; background: rgba(0,0,0,0.2); border-radius: 8px;">';
+
+        // 空状态
+        emptyStateEl = document.createElement("div");
+        emptyStateEl.className = "css3d-empty";
+        emptyStateEl.style.padding = "20px 15px";
+        emptyStateEl.innerHTML = '<div style="font-size: 1.5rem; margin-bottom: 8px; opacity: 0.3;">⌨️</div><div style="font-size: 0.75rem;">按下任意按键</div>';
+        recordContent += emptyStateEl.outerHTML;
+
+        // 按键列表
+        keyListEl = document.createElement("ul");
+        keyListEl.className = "css3d-list";
+        keyListEl.style.cssText = "list-style: none; padding: 0; margin: 0; display: none;";
+        keyListEl.id = "keyList";
+        recordContent += '</div>';
+        recordContent += '<ul id="keyList" class="css3d-list" style="list-style: none; padding: 0; margin: 0; display: none;"></ul>';
+
+        panel.appendChild(createCollapsibleSection("按键记录 (" + keyRecords.length + ")", recordContent, "recordSection", false));
+
+        // 添加到页面
+        document.body.appendChild(panel);
+
+        // 获取元素引用
+        gravityCalcEl = document.getElementById("gravityCalc");
+        collisionCheckEl = document.getElementById("collisionCheck");
+      }
+
+      // 创建参数行（紧凑样式）
+      function createParamRow(label, valueId, value, color, min, max, step, defaultValue, paramName) {
+        var colorVar = color.startsWith('#') ? color : 'var(--' + color + ')';
+        return (
+          '<div class="param-row">' +
+          '<span class="param-label">' + label + '</span>' +
+          '<input type="range" class="param-slider" style="accent-color: ' + colorVar + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + defaultValue + '" oninput="updateParam(\'' + paramName + '\', this.value)">' +
+          '<span id="' + valueId + '" class="param-value" style="color: ' + colorVar + ';">' + value + '</span>' +
+          '</div>'
+        );
+      }
+
+      // 创建开关行
+      function createToggleRow(label, id, checked, paramName) {
+        return (
+          '<div class="toggle-row">' +
+          '<span class="toggle-label">' + label + '</span>' +
+          '<label class="toggle-switch">' +
+          '<input type="checkbox" id="' + id + '" ' + (checked ? 'checked' : '') + ' onchange="updateParam(\'' + paramName + '\', this.checked)">' +
+          '<span class="toggle-slider"></span>' +
+          '</label>' +
+          '</div>'
+        );
+      }
+
+      // 更新性能显示
+      function updatePerformanceDisplay() {
+        if (gravityCalcEl) {
+          gravityCalcEl.textContent = gravityCalcCount.toLocaleString();
+        }
+        if (collisionCheckEl) {
+          collisionCheckEl.textContent = collisionCheckCount.toLocaleString();
+        }
+
+        // 计算理论最大值 (O(n²))
+        var n = particles.length;
+        var maxCalc = (n * (n - 1)) / 2;
+
+        // 更新优化潜力显示 - 使用panel内的querySelector
+        if (performancePanel) {
+          var gravityPotential =
+            performancePanel.querySelector("#gravityPotential");
+          var collisionPotential = performancePanel.querySelector(
+            "#collisionPotential"
+          );
+          var gravityBar = performancePanel.querySelector("#gravityBar");
+          var collisionBar = performancePanel.querySelector("#collisionBar");
+
+          if (gravityPotential && gravityBar) {
+            // 假设 Barnes-Hut 可以优化到 O(n log n)
+            var optimizedGravity = n * Math.log2(n);
+            var gravityRatio = Math.min(
+              (optimizedGravity / maxCalc) * 100,
+              100
+            );
+            gravityPotential.textContent = gravityRatio.toFixed(1) + "%";
+            gravityBar.style.width = gravityRatio + "%";
+          }
+
+          if (collisionPotential && collisionBar) {
+            // 假设空间哈希可以优化到 O(n)
+            var optimizedCollision = n * 10; // 假设平均10个邻居
+            var collisionRatio = Math.min(
+              (optimizedCollision / maxCalc) * 100,
+              100
+            );
+            collisionPotential.textContent = collisionRatio.toFixed(1) + "%";
+            collisionBar.style.width = collisionRatio + "%";
+          }
+        }
+      }
+
+      function onMouseMove(e) {
+        mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+        mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+      }
+
+      // 鼠标滚轮控制摄像机距离
+      function onMouseWheel(e) {
+        e.preventDefault();
+        cameraDistance += e.deltaY * zoomSpeed;
+        cameraDistance = Math.max(
+          minCameraDistance,
+          Math.min(maxCameraDistance, cameraDistance)
+        );
+      }
+
+      // 鼠标按下 - 右键开始拖动
+      function onMouseDown(e) {
+        if (e.button === 2) {
+          // 右键
+          isDragging = true;
+          previousMouseX = e.clientX;
+          previousMouseY = e.clientY;
+        }
+      }
+
+      // 鼠标抬起 - 停止拖动
+      function onMouseUp(e) {
+        if (e.button === 2) {
+          isDragging = false;
+        }
+      }
+
+      // 鼠标拖动 - 控制视角旋转
+      function onMouseDrag(e) {
+        if (isDragging) {
+          var deltaX = e.clientX - previousMouseX;
+          var deltaY = e.clientY - previousMouseY;
+
+          targetRotationY += deltaX * rotationSpeed;
+          targetRotationX += deltaY * rotationSpeed;
+
+          // 限制X轴旋转角度 (-90到90度)
+          targetRotationX = Math.max(
+            -Math.PI / 2,
+            Math.min(Math.PI / 2, targetRotationX)
+          );
+
+          previousMouseX = e.clientX;
+          previousMouseY = e.clientY;
+        }
+      }
+
+      function onWindowResize() {
+        var w = window.innerWidth,
+          h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        css3dRenderer.setSize(w, h);
+      }
+
+      function onKeyDown(e) {
+        if (e.repeat) return;
+        var keyInfo = {
+          index: keyRecords.length + 1,
+          code: e.code,
+          time: formatTime(new Date()),
+        };
+        keyRecords.push(keyInfo);
+        addToList(keyInfo);
+        triggerExplosion();
+      }
+
+      function triggerExplosion() {
+        var explosionPos = new THREE.Vector3(
+          (Math.random() - 0.5) * INITIAL_RADIUS * 2,  // 扩大范围到整个星系
+          (Math.random() - 0.5) * INITIAL_RADIUS,      // Y轴范围稍小
+          (Math.random() - 0.5) * INITIAL_RADIUS * 2
+        );
+        shakeIntensity = 15;
+        var intensity = 12;
+        ["x", "y", "z", "rx", "ry", "rz"].forEach(function (axis) {
+          springShake.velocity[axis] = (Math.random() - 0.5) * intensity * 2;
+        });
+        for (var i = 0; i < particles.length; i++) {
+          var p = particles[i];
+          var dx = explosionPos.x - p.x,
+            dy = explosionPos.y - p.y,
+            dz = explosionPos.z - p.z;
+          var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if (dist < EXPLOSION_RADIUS) {
+            var force =
+              (EXPLOSION_FORCE * (1 - dist / EXPLOSION_RADIUS)) / p.mass;
+            p.vx -= (dx / dist) * force;
+            p.vy -= (dy / dist) * force;
+            p.vz -= (dz / dist) * force;
+          }
+        }
+      }
+
+      function addToList(info) {
+        if (isFirstKey) {
+          emptyStateEl.style.display = "none";
+          keyListEl.style.display = "block";
+          isFirstKey = false;
+        }
+        var display = getKeyDisplay(info.code);
+        var li = document.createElement("li");
+        li.className = "css3d-list-item new";
+        li.innerHTML =
+          '<span class="css3d-key-index">#' +
+          String(info.index).padStart(3, "0") +
+          '</span><span class="css3d-key-icon">' +
+          display.icon +
+          '</span><span class="css3d-key-name">' +
+          display.name +
+          '</span><span class="css3d-key-code">' +
+          info.code +
+          '</span><span class="css3d-key-time">' +
+          info.time +
+          "</span>";
+        keyListEl.insertBefore(li, keyListEl.firstChild);
+        setTimeout(function () {
+          li.classList.remove("new");
+        }, 400);
+      }
+
+      function getKeyDisplay(key) {
+        var map = {
+          " ": { icon: "SPC", name: "SPACE" },
+          Enter: { icon: "ENT", name: "ENTER" },
+          Tab: { icon: "TAB", name: "TAB" },
+          Escape: { icon: "ESC", name: "ESC" },
+          ArrowUp: { icon: "^", name: "UP" },
+          ArrowDown: { icon: "v", name: "DOWN" },
+          ArrowLeft: { icon: "<", name: "LEFT" },
+          ArrowRight: { icon: ">", name: "RIGHT" },
+          Backspace: { icon: "BS", name: "BACK" },
+          Delete: { icon: "DEL", name: "DEL" },
+          ControlLeft: { icon: "CT", name: "CTRL" },
+          ControlRight: { icon: "CT", name: "CTRL" },
+          ShiftLeft: { icon: "SH", name: "SHIFT" },
+          ShiftRight: { icon: "SH", name: "SHIFT" },
+          AltLeft: { icon: "AL", name: "ALT" },
+          AltRight: { icon: "AL", name: "ALT" },
+          MetaLeft: { icon: "CM", name: "CMD" },
+          MetaRight: { icon: "CM", name: "CMD" },
+        };
+        for (var i = 1; i <= 12; i++)
+          map["F" + i] = { icon: "F" + i, name: "F" + i };
+        if (map[key]) return map[key];
+        if (key.length === 1)
+          return { icon: key.toUpperCase(), name: key.toUpperCase() };
+        return { icon: key, name: key };
+      }
+
+      function formatTime(d) {
+        return (
+          String(d.getHours()).padStart(2, "0") +
+          ":" +
+          String(d.getMinutes()).padStart(2, "0") +
+          ":" +
+          String(d.getSeconds()).padStart(2, "0")
+        );
+      }
+      function formatSessionTime() {
+        var s = Math.floor((Date.now() - sessionStartTime) / 1000);
+        return (
+          String(Math.floor(s / 60)).padStart(2, "0") +
+          ":" +
+          String(s % 60).padStart(2, "0")
+        );
+      }
+      function updateSessionTime() {
+        if (sessionTimeEl) sessionTimeEl.textContent = formatSessionTime();
+      }
+
+      function clearRecords() {
+        keyRecords = [];
+        keyListEl.innerHTML = "";
+        keyListEl.style.display = "none";
+        emptyStateEl.style.display = "block";
+        if (totalCountEl) totalCountEl.textContent = "已记录 0 次按键";
+        isFirstKey = true;
+      }
+      function copyRecords() {
+        if (keyRecords.length === 0) {
+          alert("暂无记录可复制");
+          return;
+        }
+        var text = keyRecords
+          .map(function (r) {
+            return "#" + r.index + " [" + r.time + "] " + r.code;
+          })
+          .join("\n");
+        navigator.clipboard.writeText(text).then(function () {
+          alert("已复制到剪贴板");
+        });
+      }
+      function exportRecords() {
+        if (keyRecords.length === 0) {
+          alert("暂无记录可导出");
+          return;
+        }
+        var data = {
+          exportTime: new Date().toISOString(),
+          total: keyRecords.length,
+          records: keyRecords,
+        };
+        var blob = new Blob([JSON.stringify(data, null, 2)], {
+          type: "application/json",
+        });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "keys-" + Date.now() + ".json";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+
+      function updateFPS() {
+        var now = performance.now();
+        var delta = (now - lastFpsTime) / 1000;
+        lastFpsTime = now;
+        var fps = Math.round(frameCount / delta);
+        fpsCounter.textContent = "FPS: " + fps;
+        frameCount = 0;
+      }
+
+      // 展开/收起参数面板
+      function toggleParams() {
+        var panel = document.getElementById("paramsPanel");
+        var btn = document.getElementById("paramsToggle");
+        if (panel.style.display === "none") {
+          panel.style.display = "block";
+          btn.textContent = "▲ 动画参数";
+        } else {
+          panel.style.display = "none";
+          btn.textContent = "▼ 动画参数";
+        }
+      }
+
+      // 更新参数值
+      function updateParam(name, value) {
+        // 处理布尔值
+        if (typeof value === 'boolean') {
+          if (name === 'enableCollision') {
+            ENABLE_COLLISION = value;
+          } else if (name === 'enableGravityCenters') {
+            ENABLE_GRAVITY_CENTERS = value;
+          }
+          return;
         }
         
-        function noise(x, y, z) {
-            var X = Math.floor(x) & 255, Y = Math.floor(y) & 255, Z = Math.floor(z) & 255;
-            x -= Math.floor(x); y -= Math.floor(y); z -= Math.floor(z);
-            var u = fade(x), v = fade(y), w = fade(z);
-            var A = perm[X] + Y, AA = perm[A] + Z, AB = perm[A + 1] + Z;
-            var B = perm[X + 1] + Y, BA = perm[B] + Z, BB = perm[B + 1] + Z;
-            return lerp(w, lerp(v,
-                lerp(u, grad(perm[AA], x, y, z), grad(perm[BA], x - 1, y, z)),
-                lerp(u, grad(perm[AB], x, y - 1, z), grad(perm[BB], x - 1, y - 1, z))),
-                lerp(v,
-                lerp(u, grad(perm[AA + 1], x, y, z - 1), grad(perm[BA + 1], x - 1, y, z - 1)),
-                lerp(u, grad(perm[AB + 1], x, y - 1, z - 1), grad(perm[BB + 1], x - 1, y - 1, z - 1))));
-        }
-        
-        function init() {
-            var webglContainer = document.getElementById('webgl-container');
-            var css3dContainer = document.getElementById('css3d-container');
-            var width = window.innerWidth;
-            var height = window.innerHeight;
-            
-            fpsCounter = document.getElementById('fps-counter');
-            scene = new THREE.Scene();
-            scene.fog = new THREE.FogExp2(0x0a0a0f, 0.001);
-            
-            camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 10000);
-            camera.position.z = 800;
-            
-            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-            renderer.setSize(width, height);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.setClearColor(0x0a0a0f, 1);
-            webglContainer.appendChild(renderer.domElement);
-            
-            css3dRenderer = new THREE.CSS3DRenderer();
-            css3dRenderer.setSize(width, height);
-            css3dRenderer.domElement.style.position = 'absolute';
-            css3dRenderer.domElement.style.top = '0';
-            css3dRenderer.domElement.style.pointerEvents = 'auto';
-            css3dContainer.appendChild(css3dRenderer.domElement);
-            
-            clock = new THREE.Clock();
-            initParticles();
+        // 处理数值
+        value = parseFloat(value);
+        switch (name) {
+          // 物理参数
+          case 'G':
+            G = value;
+            document.getElementById('gVal').textContent = value.toFixed(1);
+            break;
+          case 'damping':
+            DAMPING = value;
+            document.getElementById('dampingVal').textContent = value.toFixed(2);
+            break;
+          case 'softening':
+            SOFTENING = value;
+            document.getElementById('softeningVal').textContent = value;
+            break;
+          case 'dt':
+            DT = value;
+            document.getElementById('dtVal').textContent = value.toFixed(2);
+            break;
+          // 交互参数
+          case 'explosionForce':
+            EXPLOSION_FORCE = value;
+            document.getElementById('explosionForceVal').textContent = value;
+            break;
+          case 'explosionRadius':
+            EXPLOSION_RADIUS = value;
+            document.getElementById('explosionRadiusVal').textContent = value;
+            break;
+          case 'shakeIntensity':
+            shakeIntensity = value;
+            document.getElementById('shakeIntensityVal').textContent = value;
+            break;
+          case 'shakeDecay':
+            shakeDecay = value;
+            document.getElementById('shakeDecayVal').textContent = value.toFixed(2);
+            break;
+          // 碰撞参数
+          case 'collisionRadius':
+            COLLISION_RADIUS = value;
+            document.getElementById('collisionRadiusVal').textContent = value;
+            // 更新空间网格大小
+            SPATIAL_GRID_SIZE = COLLISION_RADIUS * 4;
+            break;
+          case 'collisionElasticity':
+            COLLISION_ELASTICITY = value;
+            document.getElementById('collisionElasticityVal').textContent = value.toFixed(2);
+            break;
+          case 'waveRadius':
+            EXPLOSION_WAVE_RADIUS = value;
+            document.getElementById('waveRadiusVal').textContent = value;
+            break;
+          case 'waveForce':
+            EXPLOSION_WAVE_FORCE = value;
+            document.getElementById('waveForceVal').textContent = value;
+            break;
+          case 'collisionForce':
+            COLLISION_FORCE = value;
+            document.getElementById('collisionForceVal').textContent = value;
+            break;
+          case 'collisionParticleCount':
+            COLLISION_PARTICLE_COUNT = value;
+            document.getElementById('collisionParticleVal').textContent = value;
+            break;
+          // 引力中心参数
+          case 'gravityCenterCount':
+            GRAVITY_CENTER_COUNT = value;
+            document.getElementById('gravityCenterCountVal').textContent = value;
+            // 重新生成引力中心
+            GRAVITY_CENTERS = generateGravityCenters();
+            break;
+          case 'gravityCenterSpread':
+            GRAVITY_CENTER_SPREAD = value;
+            document.getElementById('gravityCenterSpreadVal').textContent = value;
+            // 重新生成引力中心
+            GRAVITY_CENTERS = generateGravityCenters();
+            break;
+          // 视角参数
+          case 'cameraDistance':
+            cameraDistance = value;
+            document.getElementById('cameraDistanceVal').textContent = value;
+            break;
+          case 'rotationSpeed':
+            rotationSpeed = value / 1000;
+            document.getElementById('rotationSpeedVal').textContent = value;
+            break;
+          // 轨迹参数
+          case 'trailCount':
+            TRAIL_COUNT = value;
+            document.getElementById('trailCountVal').textContent = value;
+            // 重新初始化轨迹
             initTrailLines();
-            create3DUI();
-            
-            document.addEventListener('mousemove', onMouseMove);
-            window.addEventListener('resize', onWindowResize);
-            document.addEventListener('keydown', onKeyDown);
-            document.addEventListener('wheel', onMouseWheel, { passive: false });
-            document.addEventListener('mousedown', onMouseDown);
-            document.addEventListener('mouseup', onMouseUp);
-            document.addEventListener('mousemove', onMouseDrag);
-            document.addEventListener('contextmenu', function(e) { e.preventDefault(); });
-            
-            animate();
-            setInterval(updateFPS, 500);
-            setInterval(updateSessionTime, 1000);
-            
-            console.log("CPU引力星系已启动: " + PARTICLE_COUNT.toLocaleString() + " 粒子");
+            break;
+          case 'trailSegments':
+            TRAIL_SEGMENTS = value;
+            document.getElementById('trailSegmentsVal').textContent = value;
+            break;
+          // 粒子数量
+          case 'particleCount':
+            PARTICLE_COUNT = value;
+            document.getElementById('particleCountVal').textContent = value.toLocaleString();
+            document.getElementById('particleCountDisplay').textContent = value.toLocaleString();
+            // 重新初始化粒子系统
+            reinitParticles();
+            break;
         }
-        
-        // 定义星星聚集中心 - 扩大z轴范围
-        var CLUSTERS = [
-            { x: 0, y: 0, z: 0, weight: 0.35 },       // 主核心
-            { x: 1200, y: 800, z: 300, weight: 0.12 }, // 右上方聚集区
-            { x: -1000, y: 600, z: -300, weight: 0.10 }, // 左上方
-            { x: 800, y: -900, z: 200, weight: 0.10 },  // 右下方
-            { x: -900, y: -700, z: -200, weight: 0.10 }, // 左下方
-            { x: 0, y: 1200, z: 400, weight: 0.08 },   // 上方
-            { x: 0, y: -1000, z: -400, weight: 0.08 }, // 下方
-            { x: 1500, y: 0, z: 150, weight: 0.07 },   // 右侧
+      }
+
+      function updateSpringShake(delta) {
+        var s = springShake;
+        var axes = ["x", "y", "z", "rx", "ry", "rz"];
+        var freqs = [
+          s.lowFreq,
+          s.lowFreq,
+          s.lowFreq,
+          s.lowFreq * 0.5,
+          s.lowFreq * 0.5,
+          s.lowFreq * 0.5,
         ];
-        
-        function initParticles() {
-            var geometry = new THREE.BufferGeometry();
-            var positions = new Float32Array(PARTICLE_COUNT * 3);
-            var colors = new Float32Array(PARTICLE_COUNT * 3);
-            var sizes = new Float32Array(PARTICLE_COUNT);
-            
-            // 预计算聚集区域的累积权重
-            var totalWeight = 0;
-            for (var i = 0; i < CLUSTERS.length; i++) totalWeight += CLUSTERS[i].weight;
-            
-            for (var i = 0; i < PARTICLE_COUNT; i++) {
-                // 根据权重随机选择一个聚集中心
-                var r = Math.random() * totalWeight;
-                var clusterIdx = 0;
-                var cumWeight = 0;
-                for (var j = 0; j < CLUSTERS.length; j++) {
-                    cumWeight += CLUSTERS[j].weight;
-                    if (r <= cumWeight) { clusterIdx = j; break; }
-                }
-                
-                var cluster = CLUSTERS[clusterIdx];
-                
-                // 使用幂律分布产生聚集效果 (越靠近中心越密集)
-                var n = noise(i * 0.001, i * 0.002, i * 0.003);
-                var radius = Math.pow(Math.random(), 1.5) * INITIAL_RADIUS * (0.4 + n * 0.6);
-                var angle = i * 0.03 + n * Math.PI * 2 + Math.random() * 0.5;
-                // 扩大z轴厚度范围到约 1000
-                var height = (Math.pow(Math.random(), 1.8) - 0.5) * 1000 * (1 - Math.abs(n) * 0.5);
-                
-                // 在聚集中心附近添加螺旋结构，增加随机偏移
-                var spiralAngle = angle * (1 + Math.random() * 0.4);
-                var spiralRadius = radius * (0.6 + Math.random() * 0.8);
-                
-                var px = cluster.x + Math.cos(spiralAngle) * spiralRadius + (Math.random() - 0.5) * 250;
-                var py = cluster.y + Math.sin(spiralAngle) * spiralRadius + (Math.random() - 0.5) * 250;
-                var pz = cluster.z + height + (Math.random() - 0.5) * 200;
-                
-                // 质量分布：靠近中心的粒子质量更大
-                var massDist = Math.pow(1 - radius / INITIAL_RADIUS, 0.5);
-                var mass = 0.1 + Math.pow(Math.random(), 2) * 9.9 * (0.5 + massDist * 0.5);
-                
-                // 根据聚集中心调整速度
-                var distFromCluster = Math.sqrt(px * px + py * py + pz * pz) + 1;
-                var tangentX = -py / distFromCluster;
-                var tangentY = px / distFromCluster;
-                var orbitSpeed = Math.sqrt(G * 5000 / distFromCluster) * 0.5;
-                var speed = orbitSpeed + (Math.random() - 0.5) * 0.15;
-                
-                // 添加围绕多个中心的复杂运动
-                speed *= (1 + n * 0.2);
-                
-                particles.push({ 
-                    x: px, y: py, z: pz, 
-                    vx: tangentX * speed, 
-                    vy: tangentY * speed, 
-                    vz: (Math.random() - 0.5) * 0.02, 
-                    mass: mass 
-                });
-                
-                positions[i * 3] = px;
-                positions[i * 3 + 1] = py;
-                positions[i * 3 + 2] = pz;
-                
-                // 颜色基于质量和聚集程度
-                var color;
-                var inCore = distFromCluster < 300;
-                if (inCore) {
-                    // 核心区域：更蓝更亮
-                    if (mass > 5) color = new THREE.Color(0.2, 0.3, 1.0);
-                    else if (mass > 2) color = new THREE.Color(0.3, 0.45, 1.0);
-                    else color = new THREE.Color(0.5, 0.6, 1.0);
-                } else {
-                    // 外部区域：橙黄色系
-                    if (mass > 5) color = new THREE.Color(0.3, 0.4, 1.0);
-                    else if (mass > 2) color = new THREE.Color(0.4, 0.55, 1.0);
-                    else if (mass > 0.5) color = new THREE.Color(1.0, 0.8, 0.3);
-                    else color = new THREE.Color(1.0, 0.35, 0.15);
-                }
-                
-                colors[i * 3] = color.r;
-                colors[i * 3 + 1] = color.g;
-                colors[i * 3 + 2] = color.b;
-                
-                sizes[i] = 2 + Math.sqrt(mass) * 4;
-            }
-            
-            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-            geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
-            
-            var material = new THREE.PointsMaterial({
-                size: 15,
-                vertexColors: true,
-                sizeAttenuation: true,
-                transparent: true,
-                opacity: 0.9,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false  // 修复黑色包边的关键设置
-            });
-            
-            material.onBeforeCompile = function(shader) {
-                shader.fragmentShader = shader.fragmentShader.replace(
-                    '#include <clipping_planes_fragment>',
-                    '#include <clipping_planes_fragment>\nvec2 center = gl_PointCoord - vec2(0.5);\nfloat dist = length(center);\nif (dist > 0.5) discard;\n// 明显的辉光效果\nfloat glow = pow(1.0 - dist * 2.0, 1.5);\nfloat halo = exp(-dist * 5.0) * 0.6;\nfloat alpha = glow + halo;'
-                );
-                shader.fragmentShader = shader.fragmentShader.replace(
-                    'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
-                    'gl_FragColor = vec4( outgoingLight * 5.0, alpha );'
-                );
-            };
-            
-            starParticles = new THREE.Points(geometry, material);
-            scene.add(starParticles);
+        var dt = Math.min(delta, 0.05);
+        axes.forEach(function (axis, i) {
+          var displacement = s.velocity[axis];
+          var springForce = -s.stiffness * displacement;
+          var dampingForce = -s.damping * s.velocity[axis];
+          var acceleration = (springForce + dampingForce) / s.mass;
+          s.velocity[axis] += acceleration * dt;
+          var time = clock.getElapsedTime();
+          var lowWave =
+            Math.sin(time * freqs[i] * Math.PI * 2) * (1 - s.highRatio);
+          var highWave =
+            Math.sin(time * s.highFreq * Math.PI * 2 + Math.random()) *
+            s.highRatio;
+          var envelope = Math.exp(-s.intensity * 0.5);
+          var totalDisplacement =
+            (s.velocity[axis] + lowWave + highWave) * envelope * 0.02;
+          if (i < 3)
+            panelGroup.position[axis] = panelOrigin[axis] + totalDisplacement;
+          else
+            panelGroup.rotation[
+              axis === "rx" ? "x" : axis === "ry" ? "y" : "z"
+            ] = totalDisplacement * 0.5;
+        });
+        s.intensity *= 0.95;
+        if (s.intensity < 0.01) {
+          panelGroup.position.set(panelOrigin.x, panelOrigin.y, panelOrigin.z);
+          panelGroup.rotation.set(0, 0, 0);
         }
-        
-        // 初始化轨迹线系统
-        function initTrailLines() {
-            // 创建轨迹线的几何体
-            // 每个轨迹有 TRAIL_SEGMENTS 条线段，每条线段2个顶点
-            // 总共 TRAIL_COUNT 条轨迹
-            var positions = new Float32Array(TRAIL_COUNT * TRAIL_SEGMENTS * 2 * 3);
-            var colors = new Float32Array(TRAIL_COUNT * TRAIL_SEGMENTS * 2 * 3);
-            
-            var geometry = new THREE.BufferGeometry();
-            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-            
-            var material = new THREE.LineBasicMaterial({
-                vertexColors: true,
-                transparent: true,
-                opacity: 0.8,
-                blending: THREE.AdditiveBlending
-            });
-            
-            trailLines = new THREE.LineSegments(geometry, material);
-            scene.add(trailLines);
-            
-            // 初始化轨迹历史记录
-            for (var i = 0; i < TRAIL_COUNT; i++) {
-                trailHistory.push({
-                    starIdx: Math.floor(Math.random() * PARTICLE_COUNT),
-                    positions: []
-                });
-            }
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        frameCount++;
+        var delta = clock.getDelta();
+        var time = clock.getElapsedTime();
+
+        // 应用鼠标拖动的视角旋转
+        if (!isDragging) {
+          // 松开鼠标时平滑过渡到目标角度
+          scene.rotation.x += (targetRotationX - scene.rotation.x) * 0.05;
+          scene.rotation.y += (targetRotationY - scene.rotation.y) * 0.05;
+        } else {
+          // 拖动时直接应用
+          scene.rotation.x = targetRotationX;
+          scene.rotation.y = targetRotationY;
         }
-        
-        // 更新轨迹线
-        function updateTrailLines() {
-            var positions = trailLines.geometry.attributes.position.array;
-            var colors = trailLines.geometry.attributes.color.array;
-            var starColors = starParticles.geometry.attributes.color.array;
-            var starPositions = starParticles.geometry.attributes.position.array;
-            
-            for (var t = 0; t < TRAIL_COUNT; t++) {
-                var trail = trailHistory[t];
-                
-                // 添加当前位置到历史
-                var starIdx = trail.starIdx;
-                trail.positions.push({
-                    x: starPositions[starIdx * 3],
-                    y: starPositions[starIdx * 3 + 1],
-                    z: starPositions[starIdx * 3 + 2]
-                });
-                
-                // 只保留最近的历史
-                if (trail.positions.length > TRAIL_SEGMENTS + 1) {
-                    trail.positions.shift();
-                }
-                
-                // 更新线段
-                var lineStartIdx = t * TRAIL_SEGMENTS * 2;
-                
-                for (var s = 0; s < TRAIL_SEGMENTS && s < trail.positions.length - 1; s++) {
-                    var p1 = trail.positions[s];
-                    var p2 = trail.positions[s + 1];
-                    
-                    // 线段起点
-                    positions[(lineStartIdx + s * 2) * 3] = p1.x;
-                    positions[(lineStartIdx + s * 2) * 3 + 1] = p1.y;
-                    positions[(lineStartIdx + s * 2) * 3 + 2] = p1.z;
-                    
-                    // 线段终点
-                    positions[(lineStartIdx + s * 2 + 1) * 3] = p2.x;
-                    positions[(lineStartIdx + s * 2 + 1) * 3 + 1] = p2.y;
-                    positions[(lineStartIdx + s * 2 + 1) * 3 + 2] = p2.z;
-                    
-                    // 颜色渐变：越旧的越暗
-                    var alpha = (s + 1) / trail.positions.length;
-                    colors[(lineStartIdx + s * 2) * 3] = starColors[starIdx * 3] * alpha;
-                    colors[(lineStartIdx + s * 2) * 3 + 1] = starColors[starIdx * 3 + 1] * alpha;
-                    colors[(lineStartIdx + s * 2) * 3 + 2] = starColors[starIdx * 3 + 2] * alpha;
-                    
-                    colors[(lineStartIdx + s * 2 + 1) * 3] = starColors[starIdx * 3] * alpha;
-                    colors[(lineStartIdx + s * 2 + 1) * 3 + 1] = starColors[starIdx * 3 + 1] * alpha;
-                    colors[(lineStartIdx + s * 2 + 1) * 3 + 2] = starColors[starIdx * 3 + 2] * alpha;
-                }
-            }
-            
-            trailLines.geometry.attributes.position.needsUpdate = true;
-            trailLines.geometry.attributes.color.needsUpdate = true;
+
+        // 鼠标悬停时的微动效果 (仅在非拖动时)
+        if (!isDragging) {
+          scene.rotation.x += (mouseY * 0.1 - scene.rotation.x) * 0.02;
         }
-        
-        function updateParticles() {
-            var positions = starParticles.geometry.attributes.position.array;
-            for (var i = 0; i < particles.length; i++) {
-                var p = particles[i];
-                var dx = -p.x, dy = -p.y, dz = -p.z;
-                var distSq = dx * dx + dy * dy + dz * dz + SOFTENING;
-                var dist = Math.sqrt(distSq);
-                var forceMag = G * 8000 * p.mass / distSq;
-                forceMag = Math.min(forceMag, 5.0);
-                
-                p.vx += (dx / dist) * forceMag * DT;
-                p.vy += (dy / dist) * forceMag * DT;
-                p.vz += (dz / dist) * forceMag * DT;
-                
-                p.vx *= DAMPING;
-                p.vy *= DAMPING;
-                p.vz *= DAMPING;
-                
-                p.x += p.vx * DT;
-                p.y += p.vy * DT;
-                p.z += p.vz * DT;
-                
-                var distFromCenter = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
-                if (distFromCenter > INITIAL_RADIUS) {
-                    var scale = INITIAL_RADIUS / distFromCenter;
-                    p.x *= scale;
-                    p.y *= scale;
-                    p.z *= scale;
-                    var nx = p.x / distFromCenter, ny = p.y / distFromCenter, nz = p.z / distFromCenter;
-                    var dot = p.vx * nx + p.vy * ny + p.vz * nz;
-                    p.vx -= 2 * dot * nx * 0.3;
-                    p.vy -= 2 * dot * ny * 0.3;
-                    p.vz -= 2 * dot * nz * 0.3;
-                }
-                
-                positions[i * 3] = p.x;
-                positions[i * 3 + 1] = p.y;
-                positions[i * 3 + 2] = p.z;
-            }
-            starParticles.geometry.attributes.position.needsUpdate = true;
+
+        if (panelGroup) updateSpringShake(delta);
+        updateParticles();
+        // 碰撞检测 - 不考虑性能的 O(n²) 检测
+        handleCollisions();
+        // 更新爆炸粒子效果
+        updateExplosionParticles(delta);
+        updateTrailLines();
+        if (shakeIntensity > 0.1) {
+          var shakeX = (Math.random() - 0.5) * shakeIntensity;
+          var shakeY = (Math.random() - 0.5) * shakeIntensity;
+          var shakeZ = (Math.random() - 0.5) * shakeIntensity * 0.5;
+          camera.position.x += shakeX;
+          camera.position.y += shakeY;
+          camera.position.z += shakeZ;
+          shakeIntensity *= shakeDecay;
         }
-        
-        function create3DUI() {
-            var panel = document.createElement('div');
-            panel.className = 'css3d-panel';
-            panel.style.width = '400px';
-            panel.innerHTML = '<div class="css3d-title">引 力 星 系</div><div class="css3d-subtitle">16,384粒子 CPU渲染 线状轨迹</div>';
-            
-            var statsDiv = document.createElement('div');
-            statsDiv.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 25px 0;';
-            statsDiv.innerHTML = '<div class="css3d-stat-card"><div class="css3d-stat-value" id="totalCount">0</div><div class="css3d-stat-label">Total Keys</div></div><div class="css3d-stat-card"><div class="css3d-stat-value" id="sessionTime">00:00</div><div class="css3d-stat-label">Session Time</div></div>';
-            panel.appendChild(statsDiv);
-            
-            var actions = document.createElement('div');
-            actions.style.cssText = 'display: flex; gap: 12px; justify-content: center; margin-bottom: 25px; flex-wrap: wrap;';
-            actions.innerHTML = '<button class="css3d-btn css3d-btn-clear" onclick="clearRecords()"><span>清空</span></button><button class="css3d-btn css3d-btn-copy" onclick="copyRecords()"><span>复制</span></button><button class="css3d-btn css3d-btn-export" onclick="exportRecords()"><span>导出</span></button>';
-            panel.appendChild(actions);
-            
-            var listContainer = document.createElement('div');
-            listContainer.className = 'css3d-list-container';
-            listContainer.innerHTML = '<div class="css3d-empty"><div class="css3d-empty-icon">*</div><div class="css3d-empty-text">暂无按键记录</div><div class="css3d-empty-hint">按下任意键扰动星系</div></div><ul class="css3d-list" style="display:none"></ul>';
-            panel.appendChild(listContainer);
-            
-            var panelObj = new THREE.CSS3DObject(panel);
-            panelObj.position.set(-350, 0, 0);
-            panelGroup = new THREE.Group();
-            panelGroup.add(panelObj);
-            scene.add(panelGroup);
-            
-            totalCountEl = document.getElementById('totalCount');
-            sessionTimeEl = document.getElementById('sessionTime');
-            keyListEl = listContainer.querySelector('.css3d-list');
-            emptyStateEl = listContainer.querySelector('.css3d-empty');
-        }
-        
-        function onMouseMove(e) {
-            mouseX = (e.clientX / window.innerWidth) * 2 - 1;
-            mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
-        }
-        
-        // 鼠标滚轮控制摄像机距离
-        function onMouseWheel(e) {
-            e.preventDefault();
-            cameraDistance += e.deltaY * zoomSpeed;
-            cameraDistance = Math.max(minCameraDistance, Math.min(maxCameraDistance, cameraDistance));
-        }
-        
-        // 鼠标按下 - 右键开始拖动
-        function onMouseDown(e) {
-            if (e.button === 2) { // 右键
-                isDragging = true;
-                previousMouseX = e.clientX;
-                previousMouseY = e.clientY;
-            }
-        }
-        
-        // 鼠标抬起 - 停止拖动
-        function onMouseUp(e) {
-            if (e.button === 2) {
-                isDragging = false;
-            }
-        }
-        
-        // 鼠标拖动 - 控制视角旋转
-        function onMouseDrag(e) {
-            if (isDragging) {
-                var deltaX = e.clientX - previousMouseX;
-                var deltaY = e.clientY - previousMouseY;
-                
-                targetRotationY += deltaX * rotationSpeed;
-                targetRotationX += deltaY * rotationSpeed;
-                
-                // 限制X轴旋转角度 (-90到90度)
-                targetRotationX = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, targetRotationX));
-                
-                previousMouseX = e.clientX;
-                previousMouseY = e.clientY;
-            }
-        }
-        
-        function onWindowResize() {
-            var w = window.innerWidth, h = window.innerHeight;
-            camera.aspect = w / h;
-            camera.updateProjectionMatrix();
-            renderer.setSize(w, h);
-            css3dRenderer.setSize(w, h);
-        }
-        
-        function onKeyDown(e) {
-            if (e.repeat) return;
-            var keyInfo = { index: keyRecords.length + 1, code: e.code, time: formatTime(new Date()) };
-            keyRecords.push(keyInfo);
-            addToList(keyInfo);
-            if (totalCountEl) totalCountEl.textContent = keyRecords.length;
-            triggerExplosion();
-        }
-        
-        function triggerExplosion() {
-            var explosionPos = new THREE.Vector3((Math.random() - 0.5) * 1000, (Math.random() - 0.5) * 1000, (Math.random() - 0.5) * 500);
-            shakeIntensity = 15;
-            var intensity = 12;
-            ['x', 'y', 'z', 'rx', 'ry', 'rz'].forEach(function(axis) { springShake.velocity[axis] = (Math.random() - 0.5) * intensity * 2; });
-            for (var i = 0; i < particles.length; i++) {
-                var p = particles[i];
-                var dx = explosionPos.x - p.x, dy = explosionPos.y - p.y, dz = explosionPos.z - p.z;
-                var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                if (dist < EXPLOSION_RADIUS) {
-                    var force = EXPLOSION_FORCE * (1 - dist / EXPLOSION_RADIUS) / p.mass;
-                    p.vx -= (dx / dist) * force;
-                    p.vy -= (dy / dist) * force;
-                    p.vz -= (dz / dist) * force;
-                }
-            }
-        }
-        
-        function addToList(info) {
-            if (isFirstKey) { emptyStateEl.style.display = 'none'; keyListEl.style.display = 'block'; isFirstKey = false; }
-            var display = getKeyDisplay(info.code);
-            var li = document.createElement('li');
-            li.className = 'css3d-list-item new';
-            li.innerHTML = '<span class="css3d-key-index">#' + String(info.index).padStart(3, '0') + '</span><span class="css3d-key-icon">' + display.icon + '</span><span class="css3d-key-name">' + display.name + '</span><span class="css3d-key-code">' + info.code + '</span><span class="css3d-key-time">' + info.time + '</span>';
-            keyListEl.insertBefore(li, keyListEl.firstChild);
-            setTimeout(function() { li.classList.remove('new'); }, 400);
-        }
-        
-        function getKeyDisplay(key) {
-            var map = { ' ': { icon: 'SPC', name: 'SPACE' }, 'Enter': { icon: 'ENT', name: 'ENTER' }, 'Tab': { icon: 'TAB', name: 'TAB' }, 'Escape': { icon: 'ESC', name: 'ESC' }, 'ArrowUp': { icon: '^', name: 'UP' }, 'ArrowDown': { icon: 'v', name: 'DOWN' }, 'ArrowLeft': { icon: '<', name: 'LEFT' }, 'ArrowRight': { icon: '>', name: 'RIGHT' }, 'Backspace': { icon: 'BS', name: 'BACK' }, 'Delete': { icon: 'DEL', name: 'DEL' }, 'ControlLeft': { icon: 'CT', name: 'CTRL' }, 'ControlRight': { icon: 'CT', name: 'CTRL' }, 'ShiftLeft': { icon: 'SH', name: 'SHIFT' }, 'ShiftRight': { icon: 'SH', name: 'SHIFT' }, 'AltLeft': { icon: 'AL', name: 'ALT' }, 'AltRight': { icon: 'AL', name: 'ALT' }, 'MetaLeft': { icon: 'CM', name: 'CMD' }, 'MetaRight': { icon: 'CM', name: 'CMD' } };
-            for (var i = 1; i <= 12; i++) map['F' + i] = { icon: 'F' + i, name: 'F' + i };
-            if (map[key]) return map[key];
-            if (key.length === 1) return { icon: key.toUpperCase(), name: key.toUpperCase() };
-            return { icon: key, name: key };
-        }
-        
-        function formatTime(d) { return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0'); }
-        function formatSessionTime() { var s = Math.floor((Date.now() - sessionStartTime) / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
-        function updateSessionTime() { if (sessionTimeEl) sessionTimeEl.textContent = formatSessionTime(); }
-        
-        function clearRecords() { keyRecords = []; keyListEl.innerHTML = ''; keyListEl.style.display = 'none'; emptyStateEl.style.display = 'block'; if (totalCountEl) totalCountEl.textContent = '0'; isFirstKey = true; }
-        function copyRecords() { if (keyRecords.length === 0) { alert('暂无记录可复制'); return; } var text = keyRecords.map(function(r) { return '#' + r.index + ' [' + r.time + '] ' + r.code; }).join('\n'); navigator.clipboard.writeText(text).then(function() { alert('已复制到剪贴板'); }); }
-        function exportRecords() { if (keyRecords.length === 0) { alert('暂无记录可导出'); return; } var data = { exportTime: new Date().toISOString(), total: keyRecords.length, records: keyRecords }; var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'keys-' + Date.now() + '.json'; a.click(); URL.revokeObjectURL(a.href); }
-        
-        function updateFPS() { var now = performance.now(); var delta = (now - lastFpsTime) / 1000; lastFpsTime = now; var fps = Math.round(frameCount / delta); fpsCounter.textContent = 'FPS: ' + fps; frameCount = 0; }
-        
-        function updateSpringShake(delta) {
-            var s = springShake;
-            var axes = ['x', 'y', 'z', 'rx', 'ry', 'rz'];
-            var freqs = [s.lowFreq, s.lowFreq, s.lowFreq, s.lowFreq * 0.5, s.lowFreq * 0.5, s.lowFreq * 0.5];
-            var dt = Math.min(delta, 0.05);
-            axes.forEach(function(axis, i) {
-                var displacement = s.velocity[axis];
-                var springForce = -s.stiffness * displacement;
-                var dampingForce = -s.damping * s.velocity[axis];
-                var acceleration = (springForce + dampingForce) / s.mass;
-                s.velocity[axis] += acceleration * dt;
-                var time = clock.getElapsedTime();
-                var lowWave = Math.sin(time * freqs[i] * Math.PI * 2) * (1 - s.highRatio);
-                var highWave = Math.sin(time * s.highFreq * Math.PI * 2 + Math.random()) * s.highRatio;
-                var envelope = Math.exp(-s.intensity * 0.5);
-                var totalDisplacement = (s.velocity[axis] + lowWave + highWave) * envelope * 0.02;
-                if (i < 3) panelGroup.position[axis] = panelOrigin[axis] + totalDisplacement;
-                else panelGroup.rotation[axis === 'rx' ? 'x' : axis === 'ry' ? 'y' : 'z'] = totalDisplacement * 0.5;
-            });
-            s.intensity *= 0.95;
-            if (s.intensity < 0.01) { panelGroup.position.set(panelOrigin.x, panelOrigin.y, panelOrigin.z); panelGroup.rotation.set(0, 0, 0); }
-        }
-        
-        function animate() {
-            requestAnimationFrame(animate);
-            frameCount++;
-            var delta = clock.getDelta();
-            var time = clock.getElapsedTime();
-            
-            // 应用鼠标拖动的视角旋转
-            if (!isDragging) {
-                // 松开鼠标时平滑过渡到目标角度
-                scene.rotation.x += (targetRotationX - scene.rotation.x) * 0.05;
-                scene.rotation.y += (targetRotationY - scene.rotation.y) * 0.05;
-            } else {
-                // 拖动时直接应用
-                scene.rotation.x = targetRotationX;
-                scene.rotation.y = targetRotationY;
-            }
-            
-            // 鼠标悬停时的微动效果 (仅在非拖动时)
-            if (!isDragging) {
-                scene.rotation.x += (mouseY * 0.1 - scene.rotation.x) * 0.02;
-            }
-            
-            if (panelGroup) updateSpringShake(delta);
-            updateParticles();
-            updateTrailLines();
-            if (shakeIntensity > 0.1) {
-                var shakeX = (Math.random() - 0.5) * shakeIntensity;
-                var shakeY = (Math.random() - 0.5) * shakeIntensity;
-                var shakeZ = (Math.random() - 0.5) * shakeIntensity * 0.5;
-                camera.position.x += shakeX; camera.position.y += shakeY; camera.position.z += shakeZ;
-                shakeIntensity *= shakeDecay;
-            }
-            // 应用摄像机距离 (滚轮缩放)
-            camera.position.z = cameraDistance;
-            renderer.render(scene, camera);
-            css3dRenderer.render(scene, camera);
-        }
-        
-        init();
+        // 应用摄像机距离 (滚轮缩放)
+        camera.position.z = cameraDistance;
+
+        // 更新性能显示
+        updatePerformanceDisplay();
+
+        renderer.render(scene, camera);
+        css3dRenderer.render(scene, camera);
+      }
+
+      init();
     </script>
-</body>
+  </body>
 </html>

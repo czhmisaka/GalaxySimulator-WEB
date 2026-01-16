@@ -154,6 +154,21 @@
         var DAMPING = 0.998;
         var DT = 0.3;
         
+        // ==================== 引力中心配置 ====================
+        
+        /**
+         * ENABLE_VOID_CENTER - 是否启用虚空引力中心
+         * true = 启用（额外的黑洞引力，位于原点）
+         * false = 禁用（仅使用下面的 GRAVITY_CENTERS）
+         */
+        var ENABLE_VOID_CENTER = true;
+        
+        /**
+         * VOID_CENTER_MASS - 虚空引力中心的质量
+         * 值越大，引力越强，粒子被吸得越快
+         */
+        var VOID_CENTER_MASS = 15000;
+        
         // 引力中心 - 2000 为单位
         var GRAVITY_CENTERS = [
             { x: 0, y: 0, z: 0, mass: 8000 },
