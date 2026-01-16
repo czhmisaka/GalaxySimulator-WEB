@@ -1,0 +1,13 @@
+{
+  "name": "keyboard-recorder",
+  "version": "1.0.0",
+  "description": "键盘按键记录器 - 3D版",
+  "main": "index.js",
+  "scripts": {
+    "start": "npx serve .",
+    "dev": "npx serve . -l 17000"
+  },
+  "dependencies": {
+    "three": "^0.128.0"
+  }
+}

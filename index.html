@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>键盘按键记录器 - 3D引力星系版</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #00ff88;
+            --secondary: #00d9ff;
+            --accent: #ff6b6b;
+            --bg-dark: #0a0a0f;
+            --text: #ffffff;
+            --text-dim: #6c7a9c;
+        }
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-dark);
+            min-height: 100vh;
+            color: var(--text);
+            overflow: hidden;
+        }
+        #webgl-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        #css3d-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+        #css3d-container > div { pointer-events: auto; }
+        
+        .css3d-panel {
+            background: linear-gradient(180deg, rgba(0, 255, 136, 0.03) 0%, rgba(0, 217, 255, 0.03) 100%);
+            border: 1px solid rgba(0, 255, 136, 0.15);
+            border-radius: 20px;
+            padding: 25px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 40px rgba(0, 255, 136, 0.1), 0 20px 40px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+        .css3d-panel::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+        }
+        .css3d-title {
+            font-size: 2rem; font-weight: 700; letter-spacing: 3px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .css3d-subtitle { color: var(--text-dim); font-size: 0.85rem; }
+        .css3d-stat-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        .css3d-stat-card:hover { transform: translateY(-5px) translateZ(20px); }
+        .css3d-stat-value {
+            font-size: 2.2rem; font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .css3d-stat-label { font-size: 0.75rem; color: var(--text-dim); margin-top: 5px; text-transform: uppercase; letter-spacing: 2px; }
+        .css3d-btn {
+            padding: 14px 28px; border: none; border-radius: 12px; font-size: 0.9rem; font-weight: 600;
+            cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; gap: 8px;
+            position: relative; transform-style: preserve-3d;
+        }
+        .css3d-btn:hover { transform: translateY(-3px) translateZ(5px); }
+        .css3d-btn-clear { background: linear-gradient(135deg, rgba(255, 107, 107, 0.3), rgba(255, 107, 107, 0.1)); color: var(--accent); border: 1px solid rgba(255, 107, 107, 0.4); }
+        .css3d-btn-copy { background: linear-gradient(135deg, rgba(0, 217, 255, 0.3), rgba(0, 217, 255, 0.1)); color: var(--secondary); border: 1px solid rgba(0, 217, 255, 0.4); }
+        .css3d-btn-export { background: linear-gradient(135deg, rgba(0, 255, 136, 0.3), rgba(0, 255, 136, 0.1)); color: var(--primary); border: 1px solid rgba(0, 255, 136, 0.4); }
+        
+        .css3d-list-container {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(0, 255, 136, 0.1);
+            border-radius: 16px;
+            overflow: hidden;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .css3d-list-container::-webkit-scrollbar { width: 6px; }
+        .css3d-list-container::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); }
+        .css3d-list-container::-webkit-scrollbar-thumb { background: linear-gradient(180deg, var(--primary), var(--secondary)); border-radius: 3px; }
+        
+        .css3d-list-item {
+            display: flex; align-items: center; padding: 12px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            transition: all 0.3s ease;
+        }
+        .css3d-list-item:hover { background: rgba(0, 255, 136, 0.05); transform: translateX(5px) translateZ(10px); }
+        .css3d-key-icon {
+            width: 36px; height: 36px;
+            background: linear-gradient(135deg, rgba(0, 255, 136, 0.15), rgba(0, 217, 255, 0.15));
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center; font-size: 1.1rem; margin-right: 12px;
+        }
+        .css3d-key-name { font-size: 1rem; font-weight: 500; min-width: 60px; }
+        .css3d-key-code {
+            padding: 3px 8px; background: rgba(0, 217, 255, 0.1); color: var(--secondary);
+            border-radius: 4px; font-size: 0.7rem; font-family: monospace; margin-left: auto;
+        }
+        .css3d-key-time { color: var(--text-dim); font-size: 0.8rem; font-family: monospace; min-width: 90px; text-align: right; margin-left: 12px; }
+        .css3d-key-index { color: rgba(255, 255, 255, 0.2); font-size: 0.75rem; font-family: monospace; width: 45px; }
+        
+        .css3d-empty { text-align: center; padding: 40px 20px; color: var(--text-dim); }
+        .css3d-empty-icon { font-size: 3rem; margin-bottom: 15px; opacity: 0.3; }
+        
+        @keyframes meteorImpact {
+            0% { opacity: 0; transform: translateX(-30px) scale(1.2); }
+            50% { opacity: 1; transform: translateX(0) scale(1.05); }
+            100% { opacity: 1; transform: translateX(0) scale(1); }
+        }
+        .css3d-list-item.new { animation: meteorImpact 0.4s ease-out; }
+        
+        #fps-counter {
+            position: fixed; top: 20px; right: 20px; z-index: 100;
+            background: rgba(0, 0, 0, 0.7); padding: 10px 15px; border-radius: 8px;
+            font-family: monospace; font-size: 14px; color: var(--primary);
+        }
+        #particle-count {
+            position: fixed; top: 50px; right: 20px; z-index: 100;
+            background: rgba(0, 0, 0, 0.7); padding: 10px 15px; border-radius: 8px;
+            font-family: monospace; font-size: 12px; color: var(--secondary);
+        }
+    </style>
+</head>
+<body>
+    <div id="webgl-container"></div>
+    <div id="css3d-container"></div>
+    <div id="fps-counter">FPS: 60</div>
+    <div id="particle-count">200,000 粒子引力系统</div>
+
+    <script src="lib/three.min.js"></script>
+    <script src="lib/renderers/CSS3DRenderer.js"></script>
+    <script src="lib/GPUComputationRenderer.js"></script>
+    <script>
+        // ==================== 配置 ====================
+        var WIDTH = 447;
+        var PARTICLE_COUNT = WIDTH * WIDTH;
+        var INITIAL_RADIUS = 1500;
+        
+        // 引力参数
+        var G = 0.8;
+        var SOFTENING = 30;
+        var DAMPING = 0.998;
+        var DT = 0.3;
+        
+        // 引力中心
+        var GRAVITY_CENTERS = [
+            { x: 0, y: 0, z: 0, mass: 800 },
+            { x: 400, y: 300, z: 100, mass: 400 },
+            { x: -350, y: -250, z: -50, mass: 350 },
+            { x: 200, y: -400, z: 150, mass: 300 },
+            { x: -300, y: 350, z: -100, mass: 280 },
+        ];
+        
+        var LOCAL_G = 2.0;
+        var LOCAL_RADIUS = 80;
+        var LOCAL_NEIGHBORS = 16;
+        
+        var EXPLOSION_FORCE = 300;
+        var EXPLOSION_RADIUS = 600;
+        
+        var shakeIntensity = 0;
+        var shakeDecay = 0.92;
+        
+        var springShake = {
+            intensity: 0,
+            velocity: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 },
+            stiffness: 150, damping: 8, mass: 1,
+            lowFreq: 12, highFreq: 35, highRatio: 0.3
+        };
+        var panelOrigin = { x: 0, y: 0, z: 0 };
+        var panelGroup = null;
+        
+        var scene, camera, renderer, css3dRenderer;
+        var gpuCompute, positionVariable, velocityVariable;
+        var starParticles, clock;
+        var mouseX = 0, mouseY = 0;
+        
+        var totalCountEl, sessionTimeEl, keyListEl, emptyStateEl;
+        var fpsCounter;
+        var frameCount = 0, lastFpsTime = 0;
+        
+        var keyRecords = [];
+        var sessionStartTime = Date.now();
+        var isFirstKey = true;
+        
+        // Shader step value - 使用整数避免浮点拼接问题
+        var SHADER_STEP = 112;
+        
+        // ==================== Shader 代码 ====================
+        var velocityShader = [
+            "uniform sampler2D texturePosition;",
+            "uniform sampler2D textureVelocity;",
+            "uniform float G;",
+            "uniform float softening;",
+            "uniform float damping;",
+            "uniform float dt;",
+            "uniform vec2 resolution;",
+            "uniform vec3 explosionCenter;",
+            "uniform float explosionForce;",
+            "uniform float explosionRadius;",
+            "uniform bool hasExplosion;",
+            "uniform float time;",
+            "uniform vec3 centerPos[5];",
+            "uniform float centerMass[5];",
+            "const int NUM_CENTERS = 5;",
+            "uniform float localG;",
+            "uniform float localRadius;",
+            "",
+            "float random(vec2 co) {",
+            "    return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453);",
+            "}",
+            "",
+            "void main() {",
+            "    vec2 uv = gl_FragCoord.xy / resolution.xy;",
+            "    vec4 posData = texture2D(texturePosition, uv);",
+            "    vec4 velData = texture2D(textureVelocity, uv);",
+            "    vec3 pos = posData.xyz;",
+            "    vec3 vel = velData.xyz;",
+            "    float mass = posData.w;",
+            "",
+            "    vec3 acceleration = vec3(0.0);",
+            "    vec2 size = resolution.xy;",
+            "",
+            "    // 引力中心影响",
+            "    for (int i = 0; i < NUM_CENTERS; i++) {",
+            "        vec3 delta = centerPos[i] - pos;",
+            "        float distSq = dot(delta, delta) + softening;",
+            "        float dist = sqrt(distSq);",
+            "        float forceMag = G * centerMass[i] * mass / distSq;",
+            "        forceMag = min(forceMag, 5.0);",
+            "        acceleration += normalize(delta) * forceMag;",
+            "    }",
+            "",
+            "    // 局部引力采样",
+            "    for (float i = 0.0; i < " + WIDTH + ".0; i += " + SHADER_STEP + ".0) {",
+            "        for (float j = 0.0; j < " + WIDTH + ".0; j += " + SHADER_STEP + ".0) {",
+            "            if (abs(i - uv.x * size.x) < 1.0 && abs(j - uv.y * size.y) < 1.0) continue;",
+            "            vec2 neighborUV = vec2(i + 0.5, j + 0.5) / size;",
+            "            vec4 neighborPos = texture2D(texturePosition, neighborUV);",
+            "            vec3 delta = neighborPos.xyz - pos;",
+            "            float dist = length(delta);",
+            "            if (dist < localRadius && dist > 5.0) {",
+            "                float forceMag = localG * mass * neighborPos.w / (dist * dist + softening);",
+            "                acceleration += normalize(delta) * forceMag;",
+            "            }",
+            "        }",
+            "    }",
+            "",
+            "    // 爆炸效果",
+            "    if (hasExplosion) {",
+            "        vec3 expDelta = explosionCenter - pos;",
+            "        float expDist = length(expDelta);",
+            "        if (expDist < explosionRadius) {",
+            "            float expForce = explosionForce * (1.0 - expDist / explosionRadius) / mass;",
+            "            acceleration -= normalize(expDelta) * expForce;",
+            "        }",
+            "    }",
+            "",
+            "    // 轨道维持力",
+            "    float distFromOrigin = length(pos);",
+            "    if (distFromOrigin > 1200.0) {",
+            "        vec3 toCenter = -normalize(pos);",
+            "        acceleration += toCenter * 0.02 * (distFromOrigin - 1200.0);",
+            "    }",
+            "",
+            "    vel += acceleration * dt;",
+            "    vel *= damping;",
+            "",
+            "    gl_FragColor = vec4(vel, 1.0);",
+            "}"
+        ].join("\n");
+        
+        var positionShader = [
+            "uniform sampler2D texturePosition;",
+            "uniform sampler2D textureVelocity;",
+            "uniform float dt;",
+            "uniform float boundaryRadius;",
+            "uniform vec2 resolution;",
+            "",
+            "void main() {",
+            "    vec2 uv = gl_FragCoord.xy / resolution.xy;",
+            "    vec4 posData = texture2D(texturePosition, uv);",
+            "    vec3 pos = posData.xyz;",
+            "    float mass = posData.w;",
+            "",
+            "    vec4 velData = texture2D(textureVelocity, uv);",
+            "    vec3 vel = velData.xyz;",
+            "",
+            "    pos += vel * dt;",
+            "",
+            "    float distFromCenter = length(pos);",
+            "    if (distFromCenter > boundaryRadius) {",
+            "        vec3 dir = normalize(pos);",
+            "        pos = dir * boundaryRadius;",
+            "        vel = reflect(vel, dir) * 0.3;",
+            "    }",
+            "",
+            "    gl_FragColor = vec4(pos, mass);",
+            "}"
+        ].join("\n");
+        
+        var particleVertexShader = [
+            "uniform sampler2D texturePosition;",
+            "uniform sampler2D textureVelocity;",
+            "uniform float time;",
+            "",
+            "attribute vec2 reference;",
+            "varying vec3 vColor;",
+            "varying float vAlpha;",
+            "varying float vMass;",
+            "",
+            "void main() {",
+            "    vec4 posData = texture2D(texturePosition, reference);",
+            "    vec4 velData = texture2D(textureVelocity, reference);",
+            "",
+            "    vec3 pos = posData.xyz;",
+            "    vMass = posData.w;",
+            "    float speed = length(velData.xyz);",
+            "",
+            "    if (vMass > 2.0) {",
+            "        vColor = vec3(0.6, 0.7, 1.0);",
+            "    } else if (vMass > 1.5) {",
+            "        vColor = vec3(0.7, 0.8, 1.0);",
+            "    } else if (vMass > 1.0) {",
+            "        vColor = vec3(1.0, 0.9, 0.6);",
+            "    } else {",
+            "        vColor = vec3(1.0, 0.5, 0.3);",
+            "    }",
+            "",
+            "    vAlpha = 0.5 + min(speed * 0.03, 0.5);",
+            "    vAlpha *= 0.6 + 0.4 * sin(time * 4.0 + reference.x * 50.0);",
+            "",
+            "    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);",
+            "",
+            "    float baseSize = 3.0 + vMass * 5.0;",
+            "    gl_PointSize = baseSize * (350.0 / -mvPosition.z);",
+            "",
+            "    gl_Position = projectionMatrix * mvPosition;",
+            "}"
+        ].join("\n");
+        
+        var particleFragmentShader = [
+            "varying vec3 vColor;",
+            "varying float vAlpha;",
+            "varying float vMass;",
+            "",
+            "void main() {",
+            "    vec2 center = gl_PointCoord - vec2(0.5);",
+            "    float dist = length(center);",
+            "    if (dist > 0.5) discard;",
+            "",
+            "    float alpha = (1.0 - dist * 2.0) * vAlpha;",
+            "    alpha = pow(alpha, 0.6);",
+            "",
+            "    float brightness = 0.4 + vMass * 0.25;",
+            "",
+            "    gl_FragColor = vec4(vColor * brightness, alpha);",
+            "}"
+        ].join("\n");
+        
+        // ==================== Perlin Noise ====================
+        var perm = new Uint8Array(512);
+        var pArr = new Uint8Array(256);
+        for (var i = 0; i < 256; i++) pArr[i] = Math.floor(Math.random() * 256);
+        for (var i = 0; i < 512; i++) perm[i] = pArr[i & 255];
+        
+        function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+        function lerp(t, a, b) { return a + t * (b - a); }
+        function grad(hash, x, y, z) {
+            var h = hash & 15;
+            var u = h < 8 ? x : y;
+            var v = h < 4 ? y : (h === 12 || h === 14 ? x : z);
+            return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+        }
+        
+        function noise(x, y, z) {
+            var X = Math.floor(x) & 255, Y = Math.floor(y) & 255, Z = Math.floor(z) & 255;
+            x -= Math.floor(x); y -= Math.floor(y); z -= Math.floor(z);
+            var u = fade(x), v = fade(y), w = fade(z);
+            var A = perm[X] + Y, AA = perm[A] + Z, AB = perm[A + 1] + Z;
+            var B = perm[X + 1] + Y, BA = perm[B] + Z, BB = perm[B + 1] + Z;
+            
+            return lerp(w,
+                lerp(v,
+                    lerp(u, grad(perm[AA], x, y, z), grad(perm[BA], x - 1, y, z)),
+                    lerp(u, grad(perm[AB], x, y - 1, z), grad(perm[BB], x - 1, y - 1, z))),
+                lerp(v,
+                    lerp(u, grad(perm[AA + 1], x, y, z - 1), grad(perm[BA + 1], x - 1, y, z - 1)),
+                    lerp(u, grad(perm[AB + 1], x, y - 1, z - 1), grad(perm[BB + 1], x - 1, y - 1, z - 1))));
+        }
+        
+        // ==================== 初始化 ====================
+        function init() {
+            var webglContainer = document.getElementById('webgl-container');
+            var css3dContainer = document.getElementById('css3d-container');
+            var width = window.innerWidth;
+            var height = window.innerHeight;
+            
+            fpsCounter = document.getElementById('fps-counter');
+            
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x0a0a0f, 0.0008);
+            
+            camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 10000);
+            camera.position.z = 800;
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setClearColor(0x0a0a0f, 1);
+            webglContainer.appendChild(renderer.domElement);
+            
+            css3dRenderer = new THREE.CSS3DRenderer();
+            css3dRenderer.setSize(width, height);
+            css3dRenderer.domElement.style.position = 'absolute';
+            css3dRenderer.domElement.style.top = '0';
+            css3dRenderer.domElement.style.pointerEvents = 'auto';
+            css3dContainer.appendChild(css3dRenderer.domElement);
+            
+            clock = new THREE.Clock();
+            
+            create3DUI();
+            initGPUComputation();
+            initParticleSystem();
+            
+            document.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('resize', onWindowResize);
+            document.addEventListener('keydown', onKeyDown);
+            
+            animate();
+            setInterval(updateFPS, 500);
+            setInterval(updateSessionTime, 1000);
+            
+            console.log("引力星系已启动: " + PARTICLE_COUNT.toLocaleString() + " 粒子");
+        }
+        
+        // ==================== GPU 计算初始化 ====================
+        function initGPUComputation() {
+            gpuCompute = new THREE.GPUComputationRenderer(WIDTH, WIDTH, renderer);
+            
+            var dtPosition = gpuCompute.createTexture();
+            var dtVelocity = gpuCompute.createTexture();
+            
+            fillTextures(dtPosition, dtVelocity);
+            
+            velocityVariable = gpuCompute.addVariable("textureVelocity", velocityShader, dtVelocity);
+            positionVariable = gpuCompute.addVariable("texturePosition", positionShader, dtPosition);
+            
+            gpuCompute.setVariableDependencies(velocityVariable, [positionVariable, velocityVariable]);
+            gpuCompute.setVariableDependencies(positionVariable, [positionVariable, velocityVariable]);
+            
+            var velUniforms = velocityVariable.material.uniforms;
+            velUniforms.G = { value: G };
+            velUniforms.softening = { value: SOFTENING };
+            velUniforms.damping = { value: DAMPING };
+            velUniforms.dt = { value: DT };
+            velUniforms.explosionCenter = { value: new THREE.Vector3() };
+            velUniforms.explosionForce = { value: 0 };
+            velUniforms.explosionRadius = { value: 0 };
+            velUniforms.hasExplosion = { value: false };
+            velUniforms.time = { value: 0 };
+            velUniforms.localG = { value: LOCAL_G };
+            velUniforms.localRadius = { value: LOCAL_RADIUS };
+            velUniforms.localNeighbors = { value: LOCAL_NEIGHBORS };
+            
+            velUniforms.centerPos = { value: GRAVITY_CENTERS.map(function(c) { return new THREE.Vector3(c.x, c.y, c.z); }) };
+            velUniforms.centerMass = { value: GRAVITY_CENTERS.map(function(c) { return c.mass; }) };
+            velUniforms.resolution = { value: new THREE.Vector2(WIDTH, WIDTH) };
+            
+            var posUniforms = positionVariable.material.uniforms;
+            posUniforms.dt = { value: DT };
+            posUniforms.boundaryRadius = { value: INITIAL_RADIUS * 2 };
+            
+            gpuCompute.init();
+        }
+        
+        // ==================== 填充初始数据 ====================
+        function fillTextures(texturePos, textureVel) {
+            var posArray = texturePos.image.data;
+            var velArray = textureVel.image.data;
+            
+            for (var i = 0; i < posArray.length; i += 4) {
+                var idx = i / 4;
+                var x = idx % WIDTH;
+                var y = Math.floor(idx / WIDTH);
+                
+                var scale = 0.003;
+                var n = noise(x * scale * 3, y * scale * 3, idx * 0.0001);
+                
+                var nearest = GRAVITY_CENTERS.reduce(function(nearest, center, ci) {
+                    var d = Math.sqrt((center.x - x) * (center.x - x) + (center.y - y) * (center.y - y));
+                    return d < nearest.d ? { d: d, center: center } : nearest;
+                }, { d: Infinity, center: null });
+                
+                var center = nearest.center || GRAVITY_CENTERS[0];
+                var angle = idx * 0.02 + n * Math.PI * 2;
+                var radius = 50 + (n + 1) * 0.5 * 300 + Math.random() * 150;
+                var height = (Math.random() - 0.5) * 200 * (1 - Math.abs(n));
+                
+                var px = center.x + Math.cos(angle) * radius + (Math.random() - 0.5) * 80;
+                var py = center.y + Math.sin(angle) * radius + (Math.random() - 0.5) * 80;
+                var pz = center.z + height;
+                
+                posArray[i] = px;
+                posArray[i + 1] = py;
+                posArray[i + 2] = pz;
+                
+                var mass = 0.5 + Math.random() * 2.0;
+                posArray[i + 3] = mass;
+                
+                var toCenterX = center.x - px;
+                var toCenterY = center.y - py;
+                var dist = Math.sqrt(toCenterX * toCenterX + toCenterY * toCenterY) + 1;
+                
+                var tangentX = -toCenterY / dist;
+                var tangentY = toCenterX / dist;
+                var orbitSpeed = Math.sqrt(G * center.mass / dist) * 0.4;
+                var speed = orbitSpeed + (Math.random() - 0.5) * 0.2;
+                
+                velArray[i] = tangentX * speed;
+                velArray[i + 1] = tangentY * speed;
+                velArray[i + 2] = (Math.random() - 0.5) * 0.05;
+                velArray[i + 3] = 1;
+            }
+        }
+        
+        // ==================== 粒子系统初始化 ====================
+        function initParticleSystem() {
+            var geometry = new THREE.BufferGeometry();
+            var references = new Float32Array(PARTICLE_COUNT * 2);
+            
+            for (var i = 0; i < PARTICLE_COUNT; i++) {
+                references[i * 2] = (i % WIDTH + 0.5) / WIDTH;
+                references[i * 2 + 1] = (Math.floor(i / WIDTH) + 0.5) / WIDTH;
+            }
+            
+            geometry.setAttribute('reference', new THREE.BufferAttribute(references, 2));
+            
+            var material = new THREE.ShaderMaterial({
+                uniforms: {
+                    texturePosition: { value: null },
+                    textureVelocity: { value: null },
+                    time: { value: 0 }
+                },
+                vertexShader: particleVertexShader,
+                fragmentShader: particleFragmentShader,
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            
+            starParticles = new THREE.Points(geometry, material);
+            scene.add(starParticles);
+        }
+        
+        // ==================== 3D UI ====================
+        function create3DUI() {
+            var container = document.getElementById('css3d-container');
+            
+            var panel = document.createElement('div');
+            panel.className = 'css3d-panel';
+            panel.style.width = '400px';
+            
+            var header = document.createElement('div');
+            header.innerHTML = '<div class="css3d-title">引 力 星 系</div><div class="css3d-subtitle">20万粒子  5个引力中心  局部交互</div>';
+            panel.appendChild(header);
+            
+            var statsDiv = document.createElement('div');
+            statsDiv.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 25px 0;';
+            
+            var countCard = document.createElement('div');
+            countCard.className = 'css3d-stat-card';
+            countCard.innerHTML = '<div class="css3d-stat-value" id="totalCount">0</div><div class="css3d-stat-label">Total Keys</div>';
+            statsDiv.appendChild(countCard);
+            
+            var timeCard = document.createElement('div');
+            timeCard.className = 'css3d-stat-card';
+            timeCard.innerHTML = '<div class="css3d-stat-value" id="sessionTime">00:00</div><div class="css3d-stat-label">Session Time</div>';
+            statsDiv.appendChild(timeCard);
+            panel.appendChild(statsDiv);
+            
+            var actions = document.createElement('div');
+            actions.style.cssText = 'display: flex; gap: 12px; justify-content: center; margin-bottom: 25px; flex-wrap: wrap;';
+            
+            var clearBtn = document.createElement('button');
+            clearBtn.className = 'css3d-btn css3d-btn-clear';
+            clearBtn.innerHTML = '<span>清空</span>';
+            clearBtn.onclick = clearRecords;
+            actions.appendChild(clearBtn);
+            
+            var copyBtn = document.createElement('button');
+            copyBtn.className = 'css3d-btn css3d-btn-copy';
+            copyBtn.innerHTML = '<span>复制</span>';
+            copyBtn.onclick = copyRecords;
+            actions.appendChild(copyBtn);
+            
+            var exportBtn = document.createElement('button');
+            exportBtn.className = 'css3d-btn css3d-btn-export';
+            exportBtn.innerHTML = '<span>导出</span>';
+            exportBtn.onclick = exportRecords;
+            actions.appendChild(exportBtn);
+            panel.appendChild(actions);
+            
+            var listContainer = document.createElement('div');
+            listContainer.className = 'css3d-list-container';
+            
+            emptyStateEl = document.createElement('div');
+            emptyStateEl.className = 'css3d-empty';
+            emptyStateEl.innerHTML = '<div class="css3d-empty-icon">*</div><div class="css3d-empty-text">暂无按键记录</div><div class="css3d-empty-hint">按下任意键扰动星系</div>';
+            listContainer.appendChild(emptyStateEl);
+            
+            keyListEl = document.createElement('ul');
+            keyListEl.className = 'css3d-list';
+            keyListEl.style.display = 'none';
+            listContainer.appendChild(keyListEl);
+            panel.appendChild(listContainer);
+            
+            var panelObj = new THREE.CSS3DObject(panel);
+            panelObj.position.set(0, 0, 0);
+            
+            panelGroup = new THREE.Group();
+            panelGroup.add(panelObj);
+            scene.add(panelGroup);
+            
+            panelOrigin = { x: 0, y: 0, z: 0 };
+            
+            totalCountEl = document.getElementById('totalCount');
+            sessionTimeEl = document.getElementById('sessionTime');
+        }
+        
+        // ==================== 事件处理 ====================
+        function onMouseMove(e) {
+            mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+            mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+        }
+        
+        function onWindowResize() {
+            var w = window.innerWidth, h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+            css3dRenderer.setSize(w, h);
+        }
+        
+        function onKeyDown(e) {
+            if (e.repeat) return;
+            
+            var keyInfo = { index: keyRecords.length + 1, code: e.code, time: formatTime(new Date()) };
+            keyRecords.push(keyInfo);
+            
+            addToList(keyInfo);
+            if (totalCountEl) {
+                totalCountEl.textContent = keyRecords.length;
+            }
+            
+            triggerExplosion();
+        }
+        
+        function triggerExplosion() {
+            var explosionPos = new THREE.Vector3(
+                (Math.random() - 0.5) * 1000,
+                (Math.random() - 0.5) * 1000,
+                (Math.random() - 0.5) * 500
+            );
+            
+            shakeIntensity = 15;
+            
+            var intensity = 12;
+            ['x', 'y', 'z', 'rx', 'ry', 'rz'].forEach(function(axis) {
+                springShake.velocity[axis] = (Math.random() - 0.5) * intensity * 2;
+            });
+            
+            var velUniforms = velocityVariable.material.uniforms;
+            velUniforms.explosionCenter.value.copy(explosionPos);
+            velUniforms.explosionForce.value = EXPLOSION_FORCE;
+            velUniforms.explosionRadius.value = EXPLOSION_RADIUS;
+            velUniforms.hasExplosion.value = true;
+            
+            setTimeout(function() {
+                velUniforms.hasExplosion.value = false;
+            }, 1000);
+        }
+        
+        function addToList(info) {
+            if (isFirstKey) {
+                emptyStateEl.style.display = 'none';
+                keyListEl.style.display = 'block';
+                isFirstKey = false;
+            }
+            
+            var display = getKeyDisplay(info.code);
+            var li = document.createElement('li');
+            li.className = 'css3d-list-item new';
+            li.innerHTML = '<span class="css3d-key-index">#' + String(info.index).padStart(3, '0') + '</span>' +
+                '<span class="css3d-key-icon">' + display.icon + '</span>' +
+                '<span class="css3d-key-name">' + display.name + '</span>' +
+                '<span class="css3d-key-code">' + info.code + '</span>' +
+                '<span class="css3d-key-time">' + info.time + '</span>';
+            keyListEl.insertBefore(li, keyListEl.firstChild);
+            setTimeout(function() { li.classList.remove('new'); }, 400);
+        }
+        
+        function getKeyDisplay(key) {
+            var map = {
+                ' ': { icon: 'SPC', name: 'SPACE' }, 'Enter': { icon: 'ENT', name: 'ENTER' },
+                'Tab': { icon: 'TAB', name: 'TAB' }, 'Escape': { icon: 'ESC', name: 'ESC' },
+                'ArrowUp': { icon: '^', name: 'UP' }, 'ArrowDown': { icon: 'v', name: 'DOWN' },
+                'ArrowLeft': { icon: '<', name: 'LEFT' }, 'ArrowRight': { icon: '>', name: 'RIGHT' },
+                'Backspace': { icon: 'BS', name: 'BACK' }, 'Delete': { icon: 'DEL', name: 'DEL' },
+                'ControlLeft': { icon: 'CT', name: 'CTRL' }, 'ControlRight': { icon: 'CT', name: 'CTRL' },
+                'ShiftLeft': { icon: 'SH', name: 'SHIFT' }, 'ShiftRight': { icon: 'SH', name: 'SHIFT' },
+                'AltLeft': { icon: 'AL', name: 'ALT' }, 'AltRight': { icon: 'AL', name: 'ALT' },
+                'MetaLeft': { icon: 'CM', name: 'CMD' }, 'MetaRight': { icon: 'CM', name: 'CMD' }
+            };
+            for (var i = 1; i <= 12; i++) map['F' + i] = { icon: 'F' + i, name: 'F' + i };
+            if (map[key]) return map[key];
+            if (key.length === 1) return { icon: key.toUpperCase(), name: key.toUpperCase() };
+            return { icon: key, name: key };
+        }
+        
+        function formatTime(d) {
+            return String(d.getHours()).padStart(2, '0') + ':' + 
+                String(d.getMinutes()).padStart(2, '0') + ':' + 
+                String(d.getSeconds()).padStart(2, '0');
+        }
+        
+        function formatSessionTime() {
+            var s = Math.floor((Date.now() - sessionStartTime) / 1000);
+            return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+        }
+        
+        function updateSessionTime() {
+            if (sessionTimeEl) {
+                sessionTimeEl.textContent = formatSessionTime();
+            }
+        }
+        
+        function clearRecords() {
+            keyRecords = [];
+            keyListEl.innerHTML = '';
+            keyListEl.style.display = 'none';
+            emptyStateEl.style.display = 'block';
+            if (totalCountEl) totalCountEl.textContent = '0';
+            isFirstKey = true;
+        }
+        
+        function copyRecords() {
+            if (keyRecords.length === 0) { alert('暂无记录可复制'); return; }
+            var text = keyRecords.map(function(r) { return '#' + r.index + ' [' + r.time + '] ' + r.code; }).join('\n');
+            navigator.clipboard.writeText(text).then(function() { alert('已复制到剪贴板'); });
+        }
+        
+        function exportRecords() {
+            if (keyRecords.length === 0) { alert('暂无记录可导出'); return; }
+            var data = { exportTime: new Date().toISOString(), total: keyRecords.length, records: keyRecords };
+            var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'keys-' + Date.now() + '.json';
+            a.click();
+            URL.revokeObjectURL(a.href);
+        }
+        
+        function updateFPS() {
+            var now = performance.now();
+            var delta = (now - lastFpsTime) / 1000;
+            lastFpsTime = now;
+            var fps = Math.round(frameCount / delta);
+            fpsCounter.textContent = 'FPS: ' + fps;
+            frameCount = 0;
+        }
+        
+        function updateSpringShake(delta) {
+            var s = springShake;
+            var axes = ['x', 'y', 'z', 'rx', 'ry', 'rz'];
+            var freqs = [s.lowFreq, s.lowFreq, s.lowFreq, s.lowFreq * 0.5, s.lowFreq * 0.5, s.lowFreq * 0.5];
+            var dt = Math.min(delta, 0.05);
+            
+            axes.forEach(function(axis, i) {
+                var displacement = s.velocity[axis];
+                var springForce = -s.stiffness * displacement;
+                var dampingForce = -s.damping * s.velocity[axis];
+                var acceleration = (springForce + dampingForce) / s.mass;
+                
+                s.velocity[axis] += acceleration * dt;
+                
+                var time = clock.getElapsedTime();
+                var lowWave = Math.sin(time * freqs[i] * Math.PI * 2) * (1 - s.highRatio);
+                var highWave = Math.sin(time * s.highFreq * Math.PI * 2 + Math.random()) * s.highRatio;
+                var envelope = Math.exp(-s.intensity * 0.5);
+                
+                var totalDisplacement = (s.velocity[axis] + lowWave + highWave) * envelope * 0.02;
+                
+                if (i < 3) {
+                    panelGroup.position[axis] = panelOrigin[axis] + totalDisplacement;
+                } else {
+                    panelGroup.rotation[axis === 'rx' ? 'x' : axis === 'ry' ? 'y' : 'z'] = totalDisplacement * 0.5;
+                }
+            });
+            
+            s.intensity *= 0.95;
+            
+            if (s.intensity < 0.01) {
+                panelGroup.position.set(panelOrigin.x, panelOrigin.y, panelOrigin.z);
+                panelGroup.rotation.set(0, 0, 0);
+            }
+        }
+        
+        // ==================== 动画循环 ====================
+        function animate() {
+            requestAnimationFrame(animate);
+            frameCount++;
+            
+            var delta = clock.getDelta();
+            var time = clock.getElapsedTime();
+            
+            scene.rotation.y += (mouseX * 0.15 - scene.rotation.y) * 0.02;
+            scene.rotation.x += (mouseY * 0.1 - scene.rotation.x) * 0.02;
+            
+            if (panelGroup) {
+                updateSpringShake(delta);
+            }
+            
+            // GPU 计算（写入到下一帧的 render target）
+            gpuCompute.compute();
+            
+            // 显式解绑以避免 feedback loop
+            renderer.setRenderTarget(null);
+            
+            // 读取当前帧的结果用于渲染粒子
+            var posRT = gpuCompute.getCurrentRenderTarget(positionVariable);
+            var velRT = gpuCompute.getCurrentRenderTarget(velocityVariable);
+            
+            starParticles.material.uniforms.texturePosition.value = posRT.texture;
+            starParticles.material.uniforms.textureVelocity.value = velRT.texture;
+            starParticles.material.uniforms.time.value = time;
+            
+            velocityVariable.material.uniforms.time.value = time;
+            
+            if (shakeIntensity > 0.1) {
+                var shakeX = (Math.random() - 0.5) * shakeIntensity;
+                var shakeY = (Math.random() - 0.5) * shakeIntensity;
+                var shakeZ = (Math.random() - 0.5) * shakeIntensity * 0.5;
+                
+                camera.position.x += shakeX;
+                camera.position.y += shakeY;
+                camera.position.z += shakeZ;
+                
+                shakeIntensity *= shakeDecay;
+            }
+            
+            renderer.render(scene, camera);
+            css3dRenderer.render(scene, camera);
+            
+            // 再次确保解绑
+            renderer.setRenderTarget(null);
+        }
+        
+        // 启动
+        init();
+    </script>
+</body>
+</html>
