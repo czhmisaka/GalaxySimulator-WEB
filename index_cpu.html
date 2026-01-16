@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>键盘按键记录器 - CPU引力星系版</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #00ff88;
+            --secondary: #00d9ff;
+            --accent: #ff6b6b;
+            --bg-dark: #0a0a0f;
+            --text: #ffffff;
+            --text-dim: #6c7a9c;
+        }
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-dark);
+            min-height: 100vh;
+            color: var(--text);
+            overflow: hidden;
+        }
+        #webgl-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        #css3d-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+        #css3d-container > div { pointer-events: auto; }
+        
+        .css3d-panel {
+            background: linear-gradient(180deg, rgba(0, 255, 136, 0.03) 0%, rgba(0, 217, 255, 0.03) 100%);
+            border: 1px solid rgba(0, 255, 136, 0.15);
+            border-radius: 20px;
+            padding: 25px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 0 40px rgba(0, 255, 136, 0.1), 0 20px 40px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+        .css3d-panel::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+        }
+        .css3d-title {
+            font-size: 2rem; font-weight: 700; letter-spacing: 3px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .css3d-subtitle { color: var(--text-dim); font-size: 0.85rem; }
+        .css3d-stat-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        .css3d-stat-card:hover { transform: translateY(-5px) translateZ(20px); }
+        .css3d-stat-value {
+            font-size: 2.2rem; font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .css3d-stat-label { font-size: 0.75rem; color: var(--text-dim); margin-top: 5px; text-transform: uppercase; letter-spacing: 2px; }
+        .css3d-btn {
+            padding: 14px 28px; border: none; border-radius: 12px; font-size: 0.9rem; font-weight: 600;
+            cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; gap: 8px;
+            position: relative; transform-style: preserve-3d;
+        }
+        .css3d-btn:hover { transform: translateY(-3px) translateZ(5px); }
+        .css3d-btn-clear { background: linear-gradient(135deg, rgba(255, 107, 107, 0.3), rgba(255, 107, 107, 0.1)); color: var(--accent); border: 1px solid rgba(255, 107, 107, 0.4); }
+        .css3d-btn-copy { background: linear-gradient(135deg, rgba(0, 217, 255, 0.3), rgba(0, 217, 255, 0.1)); color: var(--secondary); border: 1px solid rgba(0, 217, 255, 0.4); }
+        .css3d-btn-export { background: linear-gradient(135deg, rgba(0, 255, 136, 0.3), rgba(0, 255, 136, 0.1)); color: var(--primary); border: 1px solid rgba(0, 255, 136, 0.4); }
+        
+        .css3d-list-container {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(0, 255, 136, 0.1);
+            border-radius: 16px;
+            overflow: hidden;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .css3d-list-container::-webkit-scrollbar { width: 6px; }
+        .css3d-list-container::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); }
+        .css3d-list-container::-webkit-scrollbar-thumb { background: linear-gradient(180deg, var(--primary), var(--secondary)); border-radius: 3px; }
+        
+        .css3d-list-item {
+            display: flex; align-items: center; padding: 12px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            transition: all 0.3s ease;
+        }
+        .css3d-list-item:hover { background: rgba(0, 255, 136, 0.05); transform: translateX(5px) translateZ(10px); }
+        .css3d-key-icon {
+            width: 36px; height: 36px;
+            background: linear-gradient(135deg, rgba(0, 255, 136, 0.15), rgba(0, 217, 255, 0.15));
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center; font-size: 1.1rem; margin-right: 12px;
+        }
+        .css3d-key-name { font-size: 1rem; font-weight: 500; min-width: 60px; }
+        .css3d-key-code {
+            padding: 3px 8px; background: rgba(0, 217, 255, 0.1); color: var(--secondary);
+            border-radius: 4px; font-size: 0.7rem; font-family: monospace; margin-left: auto;
+        }
+        .css3d-key-time { color: var(--text-dim); font-size: 0.8rem; font-family: monospace; min-width: 90px; text-align: right; margin-left: 12px; }
+        .css3d-key-index { color: rgba(255, 255, 255, 0.2); font-size: 0.75rem; font-family: monospace; width: 45px; }
+        
+        .css3d-empty { text-align: center; padding: 40px 20px; color: var(--text-dim); }
+        .css3d-empty-icon { font-size: 3rem; margin-bottom: 15px; opacity: 0.3; }
+        
+        @keyframes meteorImpact {
+            0% { opacity: 0; transform: translateX(-30px) scale(1.2); }
+            50% { opacity: 1; transform: translateX(0) scale(1.05); }
+            100% { opacity: 1; transform: translateX(0) scale(1); }
+        }
+        .css3d-list-item.new { animation: meteorImpact 0.4s ease-out; }
+        
+        #fps-counter {
+            position: fixed; top: 20px; right: 20px; z-index: 100;
+            background: rgba(0, 0, 0, 0.7); padding: 10px 15px; border-radius: 8px;
+            font-family: monospace; font-size: 14px; color: var(--primary);
+        }
+        #particle-count {
+            position: fixed; top: 50px; right: 20px; z-index: 100;
+            background: rgba(0, 0, 0, 0.7); padding: 10px 15px; border-radius: 8px;
+            font-family: monospace; font-size: 12px; color: var(--secondary);
+        }
+    </style>
+</head>
+<body>
+    <div id="webgl-container"></div>
+    <div id="css3d-container"></div>
+    <div id="fps-counter">FPS: 60</div>
+    <div id="particle-count">100,000 粒子 + 2,000 轨迹 (CPU)</div>
+
+    <script src="lib/three.min.js"></script>
+    <script src="lib/renderers/CSS3DRenderer.js"></script>
+    <script>
+        // ==================== 核心配置 ====================
+        
+        // 粒子数量 - 星系中的星星总数
+        var PARTICLE_COUNT = 100000;
+        
+        // 星系半径 - 粒子分部的初始范围
+        var INITIAL_RADIUS = 2000;
+        
+        // 引力常数 - 控制引力强度
+        var G = 2;
+        
+        // 软化参数 - 防止粒子过于接近引力中心时力无限大
+        var SOFTENING = 30;
+        
+        // 阻尼系数 - 控制粒子运动衰减 (接近1表示阻尼小，粒子运动持久)
+        var DAMPING = 0.97;
+        
+        // 时间步长 - 每次物理模拟的时间增量
+        var DT = 0.3;
+        
+        // 引力中心 - 粒子围绕旋转的核心
+        // 放在摄像机前方 z=1500 的位置，模拟星系中心
+        var GRAVITY_CENTERS = [
+            { x: 5000, y: 0, z: 5000, mass: 20000000 },
+        ];
+        
+        // ==================== 按键交互配置 ====================
+        
+        // 爆炸力大小 - 按键时对粒子的推力
+        var EXPLOSION_FORCE = 300;
+        
+        // 爆炸影响半径 - 按键时影响周围粒子的范围
+        var EXPLOSION_RADIUS = 600;
+        
+        // 摄像机震动强度
+        var shakeIntensity = 1;
+        
+        // 震动衰减系数 - 震动消失的速度
+        var shakeDecay = 0.97;
+        
+        // 弹簧震动效果参数 - UI面板的弹性动画
+        var springShake = { 
+            intensity: 0, 
+            velocity: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 },
+            stiffness: 150,   // 弹簧刚度
+            damping: 8,       // 阻尼
+            mass: 1,          // 质量
+            lowFreq: 12,      // 低频震动频率
+            highFreq: 35,     // 高频震动频率
+            highRatio: 0.3    // 高频占比
+        };
+        
+        // UI面板原始位置
+        var panelOrigin = { x: 0, y: 0, z: 0 };
+        var panelGroup = null;
+        
+        // 摄像机配置
+        var cameraDistance = 800;    // 摄像机距离
+        var minCameraDistance = 200; // 最近距离
+        var maxCameraDistance = 3000; // 最远距离
+        var zoomSpeed = 0.5;         // 缩放速度
+        
+        // 视角控制配置 (鼠标右键拖动)
+        var targetRotationX = 0;     // 目标X轴旋转
+        var targetRotationY = 0;     // 目标Y轴旋转
+        var rotationSpeed = 0.005;   // 旋转灵敏度
+        var isDragging = false;      // 是否正在拖动
+        var previousMouseX = 0;      // 上一次鼠标X位置
+        var previousMouseY = 0;      // 上一次鼠标Y位置
+        
+        // ==================== 全局变量 ====================
+        
+        var scene, camera, renderer, css3dRenderer, starParticles, trailLines, clock;
+        var mouseX = 0, mouseY = 0;
+        var totalCountEl, sessionTimeEl, keyListEl, emptyStateEl;
+        var fpsCounter;
+        var frameCount = 0, lastFpsTime = 0;
+        var keyRecords = [];           // 按键记录数组
+        var sessionStartTime = Date.now();  // 会话开始时间
+        var isFirstKey = true;         // 是否是第一个按键
+        var particles = [];            // 粒子物理数据
+        
+        // ==================== 轨迹线配置 ====================
+        
+        // 每条轨迹的线段数量 - 越多轨迹越长
+        var TRAIL_SEGMENTS = 10;
+        
+        // 轨迹数量 - 参与绘制轨迹的粒子数
+        // (100000粒子太多，减少到2000条保持性能)
+        var TRAIL_COUNT = 2000;
+        
+        // 轨迹历史记录 - 存储每个轨迹的位置历史
+        var trailHistory = [];
+        
+        // Perlin Noise
+        var perm = new Uint8Array(512);
+        var pArr = new Uint8Array(256);
+        for (var i = 0; i < 256; i++) pArr[i] = Math.floor(Math.random() * 256);
+        for (var i = 0; i < 512; i++) perm[i] = pArr[i & 255];
+        
+        function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+        function lerp(t, a, b) { return a + t * (b - a); }
+        function grad(hash, x, y, z) {
+            var h = hash & 15;
+            var u = h < 8 ? x : y;
+            var v = h < 4 ? y : (h === 12 || h === 14 ? x : z);
+            return ((h & 1) === 0 ? u : -u) + ((h & 2) === 0 ? v : -v);
+        }
+        
+        function noise(x, y, z) {
+            var X = Math.floor(x) & 255, Y = Math.floor(y) & 255, Z = Math.floor(z) & 255;
+            x -= Math.floor(x); y -= Math.floor(y); z -= Math.floor(z);
+            var u = fade(x), v = fade(y), w = fade(z);
+            var A = perm[X] + Y, AA = perm[A] + Z, AB = perm[A + 1] + Z;
+            var B = perm[X + 1] + Y, BA = perm[B] + Z, BB = perm[B + 1] + Z;
+            return lerp(w, lerp(v,
+                lerp(u, grad(perm[AA], x, y, z), grad(perm[BA], x - 1, y, z)),
+                lerp(u, grad(perm[AB], x, y - 1, z), grad(perm[BB], x - 1, y - 1, z))),
+                lerp(v,
+                lerp(u, grad(perm[AA + 1], x, y, z - 1), grad(perm[BA + 1], x - 1, y, z - 1)),
+                lerp(u, grad(perm[AB + 1], x, y - 1, z - 1), grad(perm[BB + 1], x - 1, y - 1, z - 1))));
+        }
+        
+        function init() {
+            var webglContainer = document.getElementById('webgl-container');
+            var css3dContainer = document.getElementById('css3d-container');
+            var width = window.innerWidth;
+            var height = window.innerHeight;
+            
+            fpsCounter = document.getElementById('fps-counter');
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x0a0a0f, 0.001);
+            
+            camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 10000);
+            camera.position.z = 800;
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setClearColor(0x0a0a0f, 1);
+            webglContainer.appendChild(renderer.domElement);
+            
+            css3dRenderer = new THREE.CSS3DRenderer();
+            css3dRenderer.setSize(width, height);
+            css3dRenderer.domElement.style.position = 'absolute';
+            css3dRenderer.domElement.style.top = '0';
+            css3dRenderer.domElement.style.pointerEvents = 'auto';
+            css3dContainer.appendChild(css3dRenderer.domElement);
+            
+            clock = new THREE.Clock();
+            initParticles();
+            initTrailLines();
+            create3DUI();
+            
+            document.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('resize', onWindowResize);
+            document.addEventListener('keydown', onKeyDown);
+            document.addEventListener('wheel', onMouseWheel, { passive: false });
+            document.addEventListener('mousedown', onMouseDown);
+            document.addEventListener('mouseup', onMouseUp);
+            document.addEventListener('mousemove', onMouseDrag);
+            document.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+            
+            animate();
+            setInterval(updateFPS, 500);
+            setInterval(updateSessionTime, 1000);
+            
+            console.log("CPU引力星系已启动: " + PARTICLE_COUNT.toLocaleString() + " 粒子");
+        }
+        
+        // 定义星星聚集中心 - 扩大z轴范围
+        var CLUSTERS = [
+            { x: 0, y: 0, z: 0, weight: 0.35 },       // 主核心
+            { x: 1200, y: 800, z: 300, weight: 0.12 }, // 右上方聚集区
+            { x: -1000, y: 600, z: -300, weight: 0.10 }, // 左上方
+            { x: 800, y: -900, z: 200, weight: 0.10 },  // 右下方
+            { x: -900, y: -700, z: -200, weight: 0.10 }, // 左下方
+            { x: 0, y: 1200, z: 400, weight: 0.08 },   // 上方
+            { x: 0, y: -1000, z: -400, weight: 0.08 }, // 下方
+            { x: 1500, y: 0, z: 150, weight: 0.07 },   // 右侧
+        ];
+        
+        function initParticles() {
+            var geometry = new THREE.BufferGeometry();
+            var positions = new Float32Array(PARTICLE_COUNT * 3);
+            var colors = new Float32Array(PARTICLE_COUNT * 3);
+            var sizes = new Float32Array(PARTICLE_COUNT);
+            
+            // 预计算聚集区域的累积权重
+            var totalWeight = 0;
+            for (var i = 0; i < CLUSTERS.length; i++) totalWeight += CLUSTERS[i].weight;
+            
+            for (var i = 0; i < PARTICLE_COUNT; i++) {
+                // 根据权重随机选择一个聚集中心
+                var r = Math.random() * totalWeight;
+                var clusterIdx = 0;
+                var cumWeight = 0;
+                for (var j = 0; j < CLUSTERS.length; j++) {
+                    cumWeight += CLUSTERS[j].weight;
+                    if (r <= cumWeight) { clusterIdx = j; break; }
+                }
+                
+                var cluster = CLUSTERS[clusterIdx];
+                
+                // 使用幂律分布产生聚集效果 (越靠近中心越密集)
+                var n = noise(i * 0.001, i * 0.002, i * 0.003);
+                var radius = Math.pow(Math.random(), 1.5) * INITIAL_RADIUS * (0.4 + n * 0.6);
+                var angle = i * 0.03 + n * Math.PI * 2 + Math.random() * 0.5;
+                // 扩大z轴厚度范围到约 1000
+                var height = (Math.pow(Math.random(), 1.8) - 0.5) * 1000 * (1 - Math.abs(n) * 0.5);
+                
+                // 在聚集中心附近添加螺旋结构，增加随机偏移
+                var spiralAngle = angle * (1 + Math.random() * 0.4);
+                var spiralRadius = radius * (0.6 + Math.random() * 0.8);
+                
+                var px = cluster.x + Math.cos(spiralAngle) * spiralRadius + (Math.random() - 0.5) * 250;
+                var py = cluster.y + Math.sin(spiralAngle) * spiralRadius + (Math.random() - 0.5) * 250;
+                var pz = cluster.z + height + (Math.random() - 0.5) * 200;
+                
+                // 质量分布：靠近中心的粒子质量更大
+                var massDist = Math.pow(1 - radius / INITIAL_RADIUS, 0.5);
+                var mass = 0.1 + Math.pow(Math.random(), 2) * 9.9 * (0.5 + massDist * 0.5);
+                
+                // 根据聚集中心调整速度
+                var distFromCluster = Math.sqrt(px * px + py * py + pz * pz) + 1;
+                var tangentX = -py / distFromCluster;
+                var tangentY = px / distFromCluster;
+                var orbitSpeed = Math.sqrt(G * 5000 / distFromCluster) * 0.5;
+                var speed = orbitSpeed + (Math.random() - 0.5) * 0.15;
+                
+                // 添加围绕多个中心的复杂运动
+                speed *= (1 + n * 0.2);
+                
+                particles.push({ 
+                    x: px, y: py, z: pz, 
+                    vx: tangentX * speed, 
+                    vy: tangentY * speed, 
+                    vz: (Math.random() - 0.5) * 0.02, 
+                    mass: mass 
+                });
+                
+                positions[i * 3] = px;
+                positions[i * 3 + 1] = py;
+                positions[i * 3 + 2] = pz;
+                
+                // 颜色基于质量和聚集程度
+                var color;
+                var inCore = distFromCluster < 300;
+                if (inCore) {
+                    // 核心区域：更蓝更亮
+                    if (mass > 5) color = new THREE.Color(0.2, 0.3, 1.0);
+                    else if (mass > 2) color = new THREE.Color(0.3, 0.45, 1.0);
+                    else color = new THREE.Color(0.5, 0.6, 1.0);
+                } else {
+                    // 外部区域：橙黄色系
+                    if (mass > 5) color = new THREE.Color(0.3, 0.4, 1.0);
+                    else if (mass > 2) color = new THREE.Color(0.4, 0.55, 1.0);
+                    else if (mass > 0.5) color = new THREE.Color(1.0, 0.8, 0.3);
+                    else color = new THREE.Color(1.0, 0.35, 0.15);
+                }
+                
+                colors[i * 3] = color.r;
+                colors[i * 3 + 1] = color.g;
+                colors[i * 3 + 2] = color.b;
+                
+                sizes[i] = 2 + Math.sqrt(mass) * 4;
+            }
+            
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+            
+            var material = new THREE.PointsMaterial({
+                size: 15,
+                vertexColors: true,
+                sizeAttenuation: true,
+                transparent: true,
+                opacity: 0.9,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false  // 修复黑色包边的关键设置
+            });
+            
+            material.onBeforeCompile = function(shader) {
+                shader.fragmentShader = shader.fragmentShader.replace(
+                    '#include <clipping_planes_fragment>',
+                    '#include <clipping_planes_fragment>\nvec2 center = gl_PointCoord - vec2(0.5);\nfloat dist = length(center);\nif (dist > 0.5) discard;\n// 明显的辉光效果\nfloat glow = pow(1.0 - dist * 2.0, 1.5);\nfloat halo = exp(-dist * 5.0) * 0.6;\nfloat alpha = glow + halo;'
+                );
+                shader.fragmentShader = shader.fragmentShader.replace(
+                    'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+                    'gl_FragColor = vec4( outgoingLight * 5.0, alpha );'
+                );
+            };
+            
+            starParticles = new THREE.Points(geometry, material);
+            scene.add(starParticles);
+        }
+        
+        // 初始化轨迹线系统
+        function initTrailLines() {
+            // 创建轨迹线的几何体
+            // 每个轨迹有 TRAIL_SEGMENTS 条线段，每条线段2个顶点
+            // 总共 TRAIL_COUNT 条轨迹
+            var positions = new Float32Array(TRAIL_COUNT * TRAIL_SEGMENTS * 2 * 3);
+            var colors = new Float32Array(TRAIL_COUNT * TRAIL_SEGMENTS * 2 * 3);
+            
+            var geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            
+            var material = new THREE.LineBasicMaterial({
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending
+            });
+            
+            trailLines = new THREE.LineSegments(geometry, material);
+            scene.add(trailLines);
+            
+            // 初始化轨迹历史记录
+            for (var i = 0; i < TRAIL_COUNT; i++) {
+                trailHistory.push({
+                    starIdx: Math.floor(Math.random() * PARTICLE_COUNT),
+                    positions: []
+                });
+            }
+        }
+        
+        // 更新轨迹线
+        function updateTrailLines() {
+            var positions = trailLines.geometry.attributes.position.array;
+            var colors = trailLines.geometry.attributes.color.array;
+            var starColors = starParticles.geometry.attributes.color.array;
+            var starPositions = starParticles.geometry.attributes.position.array;
+            
+            for (var t = 0; t < TRAIL_COUNT; t++) {
+                var trail = trailHistory[t];
+                
+                // 添加当前位置到历史
+                var starIdx = trail.starIdx;
+                trail.positions.push({
+                    x: starPositions[starIdx * 3],
+                    y: starPositions[starIdx * 3 + 1],
+                    z: starPositions[starIdx * 3 + 2]
+                });
+                
+                // 只保留最近的历史
+                if (trail.positions.length > TRAIL_SEGMENTS + 1) {
+                    trail.positions.shift();
+                }
+                
+                // 更新线段
+                var lineStartIdx = t * TRAIL_SEGMENTS * 2;
+                
+                for (var s = 0; s < TRAIL_SEGMENTS && s < trail.positions.length - 1; s++) {
+                    var p1 = trail.positions[s];
+                    var p2 = trail.positions[s + 1];
+                    
+                    // 线段起点
+                    positions[(lineStartIdx + s * 2) * 3] = p1.x;
+                    positions[(lineStartIdx + s * 2) * 3 + 1] = p1.y;
+                    positions[(lineStartIdx + s * 2) * 3 + 2] = p1.z;
+                    
+                    // 线段终点
+                    positions[(lineStartIdx + s * 2 + 1) * 3] = p2.x;
+                    positions[(lineStartIdx + s * 2 + 1) * 3 + 1] = p2.y;
+                    positions[(lineStartIdx + s * 2 + 1) * 3 + 2] = p2.z;
+                    
+                    // 颜色渐变：越旧的越暗
+                    var alpha = (s + 1) / trail.positions.length;
+                    colors[(lineStartIdx + s * 2) * 3] = starColors[starIdx * 3] * alpha;
+                    colors[(lineStartIdx + s * 2) * 3 + 1] = starColors[starIdx * 3 + 1] * alpha;
+                    colors[(lineStartIdx + s * 2) * 3 + 2] = starColors[starIdx * 3 + 2] * alpha;
+                    
+                    colors[(lineStartIdx + s * 2 + 1) * 3] = starColors[starIdx * 3] * alpha;
+                    colors[(lineStartIdx + s * 2 + 1) * 3 + 1] = starColors[starIdx * 3 + 1] * alpha;
+                    colors[(lineStartIdx + s * 2 + 1) * 3 + 2] = starColors[starIdx * 3 + 2] * alpha;
+                }
+            }
+            
+            trailLines.geometry.attributes.position.needsUpdate = true;
+            trailLines.geometry.attributes.color.needsUpdate = true;
+        }
+        
+        function updateParticles() {
+            var positions = starParticles.geometry.attributes.position.array;
+            for (var i = 0; i < particles.length; i++) {
+                var p = particles[i];
+                var dx = -p.x, dy = -p.y, dz = -p.z;
+                var distSq = dx * dx + dy * dy + dz * dz + SOFTENING;
+                var dist = Math.sqrt(distSq);
+                var forceMag = G * 8000 * p.mass / distSq;
+                forceMag = Math.min(forceMag, 5.0);
+                
+                p.vx += (dx / dist) * forceMag * DT;
+                p.vy += (dy / dist) * forceMag * DT;
+                p.vz += (dz / dist) * forceMag * DT;
+                
+                p.vx *= DAMPING;
+                p.vy *= DAMPING;
+                p.vz *= DAMPING;
+                
+                p.x += p.vx * DT;
+                p.y += p.vy * DT;
+                p.z += p.vz * DT;
+                
+                var distFromCenter = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+                if (distFromCenter > INITIAL_RADIUS) {
+                    var scale = INITIAL_RADIUS / distFromCenter;
+                    p.x *= scale;
+                    p.y *= scale;
+                    p.z *= scale;
+                    var nx = p.x / distFromCenter, ny = p.y / distFromCenter, nz = p.z / distFromCenter;
+                    var dot = p.vx * nx + p.vy * ny + p.vz * nz;
+                    p.vx -= 2 * dot * nx * 0.3;
+                    p.vy -= 2 * dot * ny * 0.3;
+                    p.vz -= 2 * dot * nz * 0.3;
+                }
+                
+                positions[i * 3] = p.x;
+                positions[i * 3 + 1] = p.y;
+                positions[i * 3 + 2] = p.z;
+            }
+            starParticles.geometry.attributes.position.needsUpdate = true;
+        }
+        
+        function create3DUI() {
+            var panel = document.createElement('div');
+            panel.className = 'css3d-panel';
+            panel.style.width = '400px';
+            panel.innerHTML = '<div class="css3d-title">引 力 星 系</div><div class="css3d-subtitle">16,384粒子 CPU渲染 线状轨迹</div>';
+            
+            var statsDiv = document.createElement('div');
+            statsDiv.style.cssText = 'display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 25px 0;';
+            statsDiv.innerHTML = '<div class="css3d-stat-card"><div class="css3d-stat-value" id="totalCount">0</div><div class="css3d-stat-label">Total Keys</div></div><div class="css3d-stat-card"><div class="css3d-stat-value" id="sessionTime">00:00</div><div class="css3d-stat-label">Session Time</div></div>';
+            panel.appendChild(statsDiv);
+            
+            var actions = document.createElement('div');
+            actions.style.cssText = 'display: flex; gap: 12px; justify-content: center; margin-bottom: 25px; flex-wrap: wrap;';
+            actions.innerHTML = '<button class="css3d-btn css3d-btn-clear" onclick="clearRecords()"><span>清空</span></button><button class="css3d-btn css3d-btn-copy" onclick="copyRecords()"><span>复制</span></button><button class="css3d-btn css3d-btn-export" onclick="exportRecords()"><span>导出</span></button>';
+            panel.appendChild(actions);
+            
+            var listContainer = document.createElement('div');
+            listContainer.className = 'css3d-list-container';
+            listContainer.innerHTML = '<div class="css3d-empty"><div class="css3d-empty-icon">*</div><div class="css3d-empty-text">暂无按键记录</div><div class="css3d-empty-hint">按下任意键扰动星系</div></div><ul class="css3d-list" style="display:none"></ul>';
+            panel.appendChild(listContainer);
+            
+            var panelObj = new THREE.CSS3DObject(panel);
+            panelObj.position.set(-350, 0, 0);
+            panelGroup = new THREE.Group();
+            panelGroup.add(panelObj);
+            scene.add(panelGroup);
+            
+            totalCountEl = document.getElementById('totalCount');
+            sessionTimeEl = document.getElementById('sessionTime');
+            keyListEl = listContainer.querySelector('.css3d-list');
+            emptyStateEl = listContainer.querySelector('.css3d-empty');
+        }
+        
+        function onMouseMove(e) {
+            mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+            mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+        }
+        
+        // 鼠标滚轮控制摄像机距离
+        function onMouseWheel(e) {
+            e.preventDefault();
+            cameraDistance += e.deltaY * zoomSpeed;
+            cameraDistance = Math.max(minCameraDistance, Math.min(maxCameraDistance, cameraDistance));
+        }
+        
+        // 鼠标按下 - 右键开始拖动
+        function onMouseDown(e) {
+            if (e.button === 2) { // 右键
+                isDragging = true;
+                previousMouseX = e.clientX;
+                previousMouseY = e.clientY;
+            }
+        }
+        
+        // 鼠标抬起 - 停止拖动
+        function onMouseUp(e) {
+            if (e.button === 2) {
+                isDragging = false;
+            }
+        }
+        
+        // 鼠标拖动 - 控制视角旋转
+        function onMouseDrag(e) {
+            if (isDragging) {
+                var deltaX = e.clientX - previousMouseX;
+                var deltaY = e.clientY - previousMouseY;
+                
+                targetRotationY += deltaX * rotationSpeed;
+                targetRotationX += deltaY * rotationSpeed;
+                
+                // 限制X轴旋转角度 (-90到90度)
+                targetRotationX = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, targetRotationX));
+                
+                previousMouseX = e.clientX;
+                previousMouseY = e.clientY;
+            }
+        }
+        
+        function onWindowResize() {
+            var w = window.innerWidth, h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+            css3dRenderer.setSize(w, h);
+        }
+        
+        function onKeyDown(e) {
+            if (e.repeat) return;
+            var keyInfo = { index: keyRecords.length + 1, code: e.code, time: formatTime(new Date()) };
+            keyRecords.push(keyInfo);
+            addToList(keyInfo);
+            if (totalCountEl) totalCountEl.textContent = keyRecords.length;
+            triggerExplosion();
+        }
+        
+        function triggerExplosion() {
+            var explosionPos = new THREE.Vector3((Math.random() - 0.5) * 1000, (Math.random() - 0.5) * 1000, (Math.random() - 0.5) * 500);
+            shakeIntensity = 15;
+            var intensity = 12;
+            ['x', 'y', 'z', 'rx', 'ry', 'rz'].forEach(function(axis) { springShake.velocity[axis] = (Math.random() - 0.5) * intensity * 2; });
+            for (var i = 0; i < particles.length; i++) {
+                var p = particles[i];
+                var dx = explosionPos.x - p.x, dy = explosionPos.y - p.y, dz = explosionPos.z - p.z;
+                var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (dist < EXPLOSION_RADIUS) {
+                    var force = EXPLOSION_FORCE * (1 - dist / EXPLOSION_RADIUS) / p.mass;
+                    p.vx -= (dx / dist) * force;
+                    p.vy -= (dy / dist) * force;
+                    p.vz -= (dz / dist) * force;
+                }
+            }
+        }
+        
+        function addToList(info) {
+            if (isFirstKey) { emptyStateEl.style.display = 'none'; keyListEl.style.display = 'block'; isFirstKey = false; }
+            var display = getKeyDisplay(info.code);
+            var li = document.createElement('li');
+            li.className = 'css3d-list-item new';
+            li.innerHTML = '<span class="css3d-key-index">#' + String(info.index).padStart(3, '0') + '</span><span class="css3d-key-icon">' + display.icon + '</span><span class="css3d-key-name">' + display.name + '</span><span class="css3d-key-code">' + info.code + '</span><span class="css3d-key-time">' + info.time + '</span>';
+            keyListEl.insertBefore(li, keyListEl.firstChild);
+            setTimeout(function() { li.classList.remove('new'); }, 400);
+        }
+        
+        function getKeyDisplay(key) {
+            var map = { ' ': { icon: 'SPC', name: 'SPACE' }, 'Enter': { icon: 'ENT', name: 'ENTER' }, 'Tab': { icon: 'TAB', name: 'TAB' }, 'Escape': { icon: 'ESC', name: 'ESC' }, 'ArrowUp': { icon: '^', name: 'UP' }, 'ArrowDown': { icon: 'v', name: 'DOWN' }, 'ArrowLeft': { icon: '<', name: 'LEFT' }, 'ArrowRight': { icon: '>', name: 'RIGHT' }, 'Backspace': { icon: 'BS', name: 'BACK' }, 'Delete': { icon: 'DEL', name: 'DEL' }, 'ControlLeft': { icon: 'CT', name: 'CTRL' }, 'ControlRight': { icon: 'CT', name: 'CTRL' }, 'ShiftLeft': { icon: 'SH', name: 'SHIFT' }, 'ShiftRight': { icon: 'SH', name: 'SHIFT' }, 'AltLeft': { icon: 'AL', name: 'ALT' }, 'AltRight': { icon: 'AL', name: 'ALT' }, 'MetaLeft': { icon: 'CM', name: 'CMD' }, 'MetaRight': { icon: 'CM', name: 'CMD' } };
+            for (var i = 1; i <= 12; i++) map['F' + i] = { icon: 'F' + i, name: 'F' + i };
+            if (map[key]) return map[key];
+            if (key.length === 1) return { icon: key.toUpperCase(), name: key.toUpperCase() };
+            return { icon: key, name: key };
+        }
+        
+        function formatTime(d) { return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0'); }
+        function formatSessionTime() { var s = Math.floor((Date.now() - sessionStartTime) / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+        function updateSessionTime() { if (sessionTimeEl) sessionTimeEl.textContent = formatSessionTime(); }
+        
+        function clearRecords() { keyRecords = []; keyListEl.innerHTML = ''; keyListEl.style.display = 'none'; emptyStateEl.style.display = 'block'; if (totalCountEl) totalCountEl.textContent = '0'; isFirstKey = true; }
+        function copyRecords() { if (keyRecords.length === 0) { alert('暂无记录可复制'); return; } var text = keyRecords.map(function(r) { return '#' + r.index + ' [' + r.time + '] ' + r.code; }).join('\n'); navigator.clipboard.writeText(text).then(function() { alert('已复制到剪贴板'); }); }
+        function exportRecords() { if (keyRecords.length === 0) { alert('暂无记录可导出'); return; } var data = { exportTime: new Date().toISOString(), total: keyRecords.length, records: keyRecords }; var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }); var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'keys-' + Date.now() + '.json'; a.click(); URL.revokeObjectURL(a.href); }
+        
+        function updateFPS() { var now = performance.now(); var delta = (now - lastFpsTime) / 1000; lastFpsTime = now; var fps = Math.round(frameCount / delta); fpsCounter.textContent = 'FPS: ' + fps; frameCount = 0; }
+        
+        function updateSpringShake(delta) {
+            var s = springShake;
+            var axes = ['x', 'y', 'z', 'rx', 'ry', 'rz'];
+            var freqs = [s.lowFreq, s.lowFreq, s.lowFreq, s.lowFreq * 0.5, s.lowFreq * 0.5, s.lowFreq * 0.5];
+            var dt = Math.min(delta, 0.05);
+            axes.forEach(function(axis, i) {
+                var displacement = s.velocity[axis];
+                var springForce = -s.stiffness * displacement;
+                var dampingForce = -s.damping * s.velocity[axis];
+                var acceleration = (springForce + dampingForce) / s.mass;
+                s.velocity[axis] += acceleration * dt;
+                var time = clock.getElapsedTime();
+                var lowWave = Math.sin(time * freqs[i] * Math.PI * 2) * (1 - s.highRatio);
+                var highWave = Math.sin(time * s.highFreq * Math.PI * 2 + Math.random()) * s.highRatio;
+                var envelope = Math.exp(-s.intensity * 0.5);
+                var totalDisplacement = (s.velocity[axis] + lowWave + highWave) * envelope * 0.02;
+                if (i < 3) panelGroup.position[axis] = panelOrigin[axis] + totalDisplacement;
+                else panelGroup.rotation[axis === 'rx' ? 'x' : axis === 'ry' ? 'y' : 'z'] = totalDisplacement * 0.5;
+            });
+            s.intensity *= 0.95;
+            if (s.intensity < 0.01) { panelGroup.position.set(panelOrigin.x, panelOrigin.y, panelOrigin.z); panelGroup.rotation.set(0, 0, 0); }
+        }
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            frameCount++;
+            var delta = clock.getDelta();
+            var time = clock.getElapsedTime();
+            
+            // 应用鼠标拖动的视角旋转
+            if (!isDragging) {
+                // 松开鼠标时平滑过渡到目标角度
+                scene.rotation.x += (targetRotationX - scene.rotation.x) * 0.05;
+                scene.rotation.y += (targetRotationY - scene.rotation.y) * 0.05;
+            } else {
+                // 拖动时直接应用
+                scene.rotation.x = targetRotationX;
+                scene.rotation.y = targetRotationY;
+            }
+            
+            // 鼠标悬停时的微动效果 (仅在非拖动时)
+            if (!isDragging) {
+                scene.rotation.x += (mouseY * 0.1 - scene.rotation.x) * 0.02;
+            }
+            
+            if (panelGroup) updateSpringShake(delta);
+            updateParticles();
+            updateTrailLines();
+            if (shakeIntensity > 0.1) {
+                var shakeX = (Math.random() - 0.5) * shakeIntensity;
+                var shakeY = (Math.random() - 0.5) * shakeIntensity;
+                var shakeZ = (Math.random() - 0.5) * shakeIntensity * 0.5;
+                camera.position.x += shakeX; camera.position.y += shakeY; camera.position.z += shakeZ;
+                shakeIntensity *= shakeDecay;
+            }
+            // 应用摄像机距离 (滚轮缩放)
+            camera.position.z = cameraDistance;
+            renderer.render(scene, camera);
+            css3dRenderer.render(scene, camera);
+        }
+        
+        init();
+    </script>
+</body>
+</html>
